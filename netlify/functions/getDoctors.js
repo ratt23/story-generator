@@ -21,8 +21,11 @@ exports.handler = async (event, context) => {
             }
 
             grouped[key].doctors.push({
+                id: doc.id,
                 name: doc.name,
-                image_url: doc.image_url
+                specialty: specialty,
+                image_url: doc.image_url,
+                schedule: doc.schedule || null
             });
         });
 

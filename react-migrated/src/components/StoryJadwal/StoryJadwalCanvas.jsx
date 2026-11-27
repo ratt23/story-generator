@@ -1,0 +1,1105 @@
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import '@fontsource/aileron/400.css';
+import '@fontsource/aileron/600.css';
+import '@fontsource/aileron/700.css';
+import '@fontsource/aileron/800.css';
+import { getDoctorInitials } from '../../utils/imageHelper';
+import {
+    STORY_JADWAL_THEMES,
+    getGridColumns,
+    groupDoctorsBySpecialty,
+    isGeneralOrMcuSpecialty
+} from './storyJadwalConfig';
+
+// Solid neo-grotesque pairing: Aileron (local bundled, Helvetica-inspired) + native Helvetica Neue
+const FONT_HEADING = "'Aileron', 'Helvetica Neue', Helvetica, Arial, sans-serif";
+const FONT_BODY = "'Helvetica Neue', 'Aileron', Helvetica, Arial, sans-serif";
+
+function parseScheduleSlots(jamPraktek) {
+    const rawLines = String(jamPraktek || '')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+    const slots = [];
+    rawLines.forEach((line) => {
+        // Check if line has trailing executive tag like "(Executive Clinic)"
+        const execMatch = line.match(/^(.*?)(\s*\([^)]*executive[^)]*\))$/i);
+        const mainPart = execMatch ? execMatch[1].trim() : line;
+        const execSuffix = execMatch ? ` ${execMatch[2].trim()}` : '';
+
+        // Smart-split multi-shift schedules separated by "/", ";", "&", or "," when both sides look like times
+        const parts = mainPart
+            .split(/\s*(?:\/|;|&|,)\s*/)
+            .map((p) => p.trim())
+            .filter(Boolean);
+
+        if (parts.length > 1 && parts.every((p) => /\d/.test(p))) {
+            parts.forEach((p) => slots.push(`${p}${execSuffix}`));
+        } else {
+            slots.push(line);
+        }
+    });
+
+    return slots.length > 0 ? slots : ['-'];
+}
+
+function renderScheduleSlotText(slot) {
+    const match = String(slot).match(/^(.*?)(\s*\([^)]*executive[^)]*\))(.*)$/i);
+    if (!match) return slot;
+    return (
+        <span style={{ display: 'inline', whiteSpace: 'nowrap' }}>
+            <span>{match[1].trim()}</span>{' '}
+            <span style={{ fontStyle: 'italic' }}>{match[2].trim()}</span>
+            {match[3] && <span>{match[3]}</span>}
+        </span>
+    );
+}
+
+function AutoFitTimePill({ slot, baseFontPx, isExecSlot, isCompact, theme }) {
+    const pillRef = useRef(null);
+    const [fittedPx, setFittedPx] = useState(baseFontPx);
+
+    useLayoutEffect(() => {
+        const el = pillRef.current;
+        if (!el) return;
+        const parent = el.parentElement;
+        if (!parent) return;
+
+        // Reset to target font size first, then shrink smoothly if wider than available container width
+        el.style.fontSize = `${baseFontPx.toFixed(1)}px`;
+        const maxWidth = parent.clientWidth;
+        const actualWidth = el.scrollWidth;
+
+        if (maxWidth > 20 && actualWidth > maxWidth) {
+            const ratio = (maxWidth - 2) / actualWidth;
+            const nextPx = Math.max(10, baseFontPx * ratio);
+            el.style.fontSize = `${nextPx.toFixed(1)}px`;
+            setFittedPx(nextPx);
+        } else {
+            setFittedPx(baseFontPx);
+        }
+    }, [slot, baseFontPx, isCompact, isExecSlot]);
+
+    return (
+        <div
+            ref={pillRef}
+            style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                maxWidth: '100%',
+                boxSizing: 'border-box',
+                padding: isExecSlot
+                    ? `${isCompact ? 4 : 5}px ${isCompact ? 8 : 10}px`
+                    : `${isCompact ? 5 : 6}px ${isCompact ? 10 : 12}px`,
+                borderRadius: '8px',
+                backgroundColor: isExecSlot
+                    ? theme.execTimeBg || '#FEF3C7'
+                    : theme.timeBg,
+                border: isExecSlot
+                    ? theme.execTimeBorder || '1px solid #FDE68A'
+                    : theme.timeBorder || 'none',
+                color: isExecSlot
+                    ? theme.execTimeColor || '#0B3E75'
+                    : theme.timeColor,
+                fontFamily: FONT_BODY,
+                fontWeight: 700,
+                fontSize: `${fittedPx.toFixed(1)}px`,
+                letterSpacing: isExecSlot ? '0px' : '0.015em',
+                lineHeight: 1.15,
+                whiteSpace: 'nowrap'
+            }}
+        >
+            {renderScheduleSlotText(slot)}
+        </div>
+    );
+}
+
+function getDensityMetrics(count, format, cols) {
+    const isSquare = format === 'square';
+    const rows = Math.max(1, Math.ceil(count / cols));
+
+    if (cols === 1) {
+        if (isSquare) {
+            if (count <= 3) {
+                return {
+                    cardPadX: 24,
+                    cardPadY: 20,
+                    avatarSize: 92,
+                    namePx: 28,
+                    specPx: 20,
+                    timePx: 20,
+                    gap: 18,
+                    radius: 20
+                };
+            }
+            if (count <= 5) {
+                return {
+                    cardPadX: 22,
+                    cardPadY: 13,
+                    avatarSize: 70,
+                    namePx: 23,
+                    specPx: 16,
+                    timePx: 16,
+                    gap: 11,
+                    radius: 16
+                };
+            }
+            return {
+                cardPadX: 18,
+                cardPadY: 9,
+                avatarSize: 52,
+                namePx: 18,
+                specPx: 13,
+                timePx: 13.5,
+                gap: 8,
+                radius: 14
+            };
+        }
+        // Story 1 column
+        if (count <= 5) {
+            return {
+                cardPadX: 28,
+                cardPadY: count <= 4 ? 26 : 20,
+                avatarSize: count <= 4 ? 116 : 96,
+                namePx: count <= 4 ? 32 : 28,
+                specPx: count <= 4 ? 22 : 20,
+                timePx: count <= 4 ? 23 : 20,
+                gap: count <= 4 ? 22 : 16,
+                radius: 22
+            };
+        }
+        if (count <= 9) {
+            return {
+                cardPadX: 24,
+                cardPadY: 14,
+                avatarSize: 76,
+                namePx: 25,
+                specPx: 18,
+                timePx: 18,
+                gap: 12,
+                radius: 18
+            };
+        }
+        return {
+            cardPadX: 20,
+            cardPadY: 10,
+            avatarSize: 58,
+            namePx: 20,
+            specPx: 14.5,
+            timePx: 15,
+            gap: 9,
+            radius: 15
+        };
+    }
+
+    if (cols === 2) {
+        if (isSquare) {
+            const tight = rows >= 5;
+            return {
+                cardPadX: tight ? 14 : 18,
+                cardPadY: tight ? 10 : 14,
+                avatarSize: tight ? 56 : 68,
+                namePx: tight ? 17 : 20,
+                specPx: tight ? 13 : 15,
+                timePx: tight ? 13 : 15,
+                gap: tight ? 10 : 14,
+                radius: 16
+            };
+        }
+        // Story 2 columns: 6 to 22 doctors -> 3 to 11 rows
+        if (rows <= 5) {
+            return {
+                cardPadX: 20,
+                cardPadY: 18,
+                avatarSize: 82,
+                namePx: 23,
+                specPx: 17,
+                timePx: 17,
+                gap: 18,
+                radius: 18
+            };
+        }
+        if (rows <= 8) {
+            return {
+                cardPadX: 16,
+                cardPadY: 13,
+                avatarSize: 66,
+                namePx: 19,
+                specPx: 14,
+                timePx: 15,
+                gap: 13,
+                radius: 16
+            };
+        }
+        // 9-11 rows (17-22 doctors)
+        return {
+            cardPadX: 14,
+            cardPadY: 10,
+            avatarSize: 54,
+            namePx: 16.5,
+            specPx: 12.5,
+            timePx: 13,
+            gap: 10,
+            radius: 14
+        };
+    }
+
+    // 3 columns
+    if (isSquare) {
+        const veryTight = rows >= 6;
+        return {
+            cardPadX: veryTight ? 10 : 12,
+            cardPadY: veryTight ? 7 : 10,
+            avatarSize: veryTight ? 42 : 48,
+            namePx: veryTight ? 13.5 : 15,
+            specPx: veryTight ? 10.5 : 11.5,
+            timePx: veryTight ? 11 : 12,
+            gap: veryTight ? 8 : 10,
+            radius: 12
+        };
+    }
+
+    // Story 3 columns (> 22 doctors)
+    const veryTight = rows >= 11;
+    return {
+        cardPadX: veryTight ? 10 : 12,
+        cardPadY: veryTight ? 8 : 10,
+        avatarSize: veryTight ? 46 : 52,
+        namePx: veryTight ? 14.5 : 16,
+        specPx: veryTight ? 11 : 12,
+        timePx: veryTight ? 11.5 : 12.5,
+        gap: veryTight ? 8 : 10,
+        radius: 13
+    };
+}
+
+function getPhotoFrameStyle(size, photoStyle) {
+    if (photoStyle === 'rounded') {
+        return {
+            width: `${size}px`,
+            height: `${Math.round(size * 1.12)}px`,
+            borderRadius: `${Math.max(10, Math.round(size * 0.22))}px`
+        };
+    }
+    if (photoStyle === 'arch') {
+        return {
+            width: `${size}px`,
+            height: `${Math.round(size * 1.16)}px`,
+            borderRadius: '9999px 9999px 12px 12px'
+        };
+    }
+    // default: circle
+    return {
+        width: `${size}px`,
+        height: `${size}px`,
+        borderRadius: '9999px'
+    };
+}
+
+function analyzeAvatarBounds(imgEl, boxWidth, boxHeight) {
+    try {
+        const nw = imgEl.naturalWidth;
+        const nh = imgEl.naturalHeight;
+        if (!nw || !nh) return null;
+
+        const sampleSize = 64;
+        const canvas = document.createElement('canvas');
+        canvas.width = sampleSize;
+        canvas.height = sampleSize;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return null;
+
+        // Replicate CSS object-fit: cover + object-position: top center
+        const boxAspect = boxWidth / boxHeight;
+        const imgAspect = nw / nh;
+        let sx = 0;
+        let sy = 0;
+        let sw = nw;
+        let sh = nh;
+        if (imgAspect > boxAspect) {
+            sw = nh * boxAspect;
+            sx = (nw - sw) / 2;
+        } else {
+            sh = nw / boxAspect;
+            sy = 0;
+        }
+
+        ctx.drawImage(imgEl, sx, sy, sw, sh, 0, 0, sampleSize, sampleSize);
+        const { data } = ctx.getImageData(0, 0, sampleSize, sampleSize);
+
+        let minX = sampleSize;
+        let maxX = -1;
+        let minY = sampleSize;
+        let maxY = -1;
+
+        for (let y = 0; y < sampleSize; y++) {
+            for (let x = 0; x < sampleSize; x++) {
+                const idx = (y * sampleSize + x) * 4;
+                const r = data[idx];
+                const g = data[idx + 1];
+                const b = data[idx + 2];
+                const a = data[idx + 3];
+                // Pixel is part of subject if not transparent and not near-pure-white background
+                const isSubject = a > 25 && (r < 244 || g < 244 || b < 244);
+                if (isSubject) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        if (maxY <= minY || maxX <= minX) return null;
+
+        const minYFrac = minY / sampleSize;
+        const maxYFrac = (maxY + 1) / sampleSize;
+        const centerXFrac = (minX + maxX + 1) / (2 * sampleSize);
+
+        // Only auto-adjust if there is noticeable excess empty headroom (> 14%)
+        if (minYFrac <= 0.14) {
+            return { scale: 1, tx: 0, ty: 0 };
+        }
+
+        const visibleHeight = Math.max(0.35, maxYFrac - Math.max(0, minYFrac - 0.04));
+        const scale = Math.min(2.4, Math.max(1, 1 / visibleHeight));
+        const ty = (0.06 - minYFrac * scale) * 100;
+        const tx = -(centerXFrac - 0.5) * scale * 100;
+
+        return { scale, tx, ty };
+    } catch {
+        // Ignore CORS tainted canvas errors and fall back to default framing
+        return null;
+    }
+}
+
+function DoctorAvatar({ src, name, size, photoStyle, photoAdjust, borderColor, bgColor, textColor }) {
+    const [failed, setFailed] = useState(false);
+    const [autoCrop, setAutoCrop] = useState(null);
+    const frameStyle = getPhotoFrameStyle(size, photoStyle);
+    const boxWidth = parseInt(frameStyle.width, 10) || size;
+    const boxHeight = parseInt(frameStyle.height, 10) || size;
+
+    const handleLoad = (e) => {
+        const bounds = analyzeAvatarBounds(e.currentTarget, boxWidth, boxHeight);
+        if (bounds) {
+            setAutoCrop(bounds);
+        }
+    };
+
+    if (!src || failed) {
+        return (
+            <div
+                style={{
+                    ...frameStyle,
+                    border: `3px solid ${borderColor}`,
+                    backgroundColor: bgColor,
+                    color: textColor,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 800,
+                    fontSize: `${Math.max(14, Math.round(size * 0.34))}px`,
+                    flexShrink: 0
+                }}
+            >
+                {getDoctorInitials(name)}
+            </div>
+        );
+    }
+
+    const baseScale = autoCrop ? autoCrop.scale : 1;
+    const baseTx = autoCrop ? autoCrop.tx : 0;
+    const baseTy = autoCrop ? autoCrop.ty : 0;
+
+    const manualZoom = photoAdjust?.zoom ? photoAdjust.zoom / 100 : 1;
+    const manualOffsetY = photoAdjust?.offsetY || 0;
+
+    const finalScale = baseScale * manualZoom;
+    const finalTx = baseTx;
+    const finalTy = baseTy + manualOffsetY;
+
+    return (
+        <div
+            style={{
+                ...frameStyle,
+                overflow: 'hidden',
+                border: `3px solid ${borderColor}`,
+                backgroundColor: '#ffffff',
+                flexShrink: 0,
+                position: 'relative',
+                boxSizing: 'border-box'
+            }}
+        >
+            <img
+                src={src}
+                alt={name}
+                crossOrigin="anonymous"
+                onLoad={handleLoad}
+                onError={() => setFailed(true)}
+                style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: 'top center',
+                    display: 'block',
+                    transform:
+                        finalScale !== 1 || finalTx !== 0 || finalTy !== 0
+                            ? `translate(${finalTx.toFixed(1)}%, ${finalTy.toFixed(1)}%) scale(${finalScale.toFixed(3)})`
+                            : 'none',
+                    transformOrigin: '50% 0%'
+                }}
+            />
+        </div>
+    );
+}
+
+export const StoryJadwalCanvas = ({
+    doctors = [],
+    pinnedBottomDoctors = null,
+    selectedDay = 'Senin',
+    config,
+    onOverflowDetected,
+    selectedElement = null,
+    onSelectElement
+}) => {
+    const [logoHidden, setLogoHidden] = useState(false);
+    const canvasRef = useRef(null);
+    const headerRef = useRef(null);
+    const gridRef = useRef(null);
+    const lowerBoundRef = useRef(null);
+
+    const isSquare = config.format === 'square';
+    const targetHeight = isSquare ? 1080 : 1920;
+    const theme = STORY_JADWAL_THEMES.find((t) => t.id === config.theme) || STORY_JADWAL_THEMES[0];
+    const count = doctors.length;
+    const cols =
+        config.columnMode === 'auto' || !config.columnMode
+            ? getGridColumns(count, config.format)
+            : Number(config.columnMode);
+    const metrics = getDensityMetrics(count, config.format, cols);
+    const fontScale = (config.fontScale || 100) / 100;
+    const specialtyFontScale = (config.specialtyFontScale || 100) / 100;
+    const timeFontScale = (config.timeFontScale || 100) / 100;
+    const headerFontScale = (config.headerFontScale || 100) / 100;
+    const headerOffsetY = Number(config.headerOffsetY) || 0;
+    const tableOffsetY = Number(config.tableOffsetY) || 0;
+
+    // Detect if the doctor grid touches/overlaps the header or lower bound (custom message / footer)
+    useEffect(() => {
+        if (!onOverflowDetected || count <= 1) return;
+
+        let frameId = null;
+        const checkCollision = () => {
+            const canvasEl = canvasRef.current;
+            const headerEl = headerRef.current;
+            const gridEl = gridRef.current;
+            const lowerEl = lowerBoundRef.current;
+            if (!canvasEl || !headerEl || !gridEl || !lowerEl) return;
+
+            const canvasRect = canvasEl.getBoundingClientRect();
+            if (!canvasRect.height) return;
+
+            const pxRatio = canvasRect.height / targetHeight;
+            const headerRect = headerEl.getBoundingClientRect();
+            const gridRect = gridEl.getBoundingClientRect();
+            const lowerRect = lowerEl.getBoundingClientRect();
+
+            const topGap = (gridRect.top - headerRect.bottom) / pxRatio;
+            const bottomGap = (lowerRect.top - gridRect.bottom) / pxRatio;
+
+            // Trigger auto-slide increment if grid touches header or footer (< 8px canvas margin)
+            if (topGap < 8 || bottomGap < 8) {
+                onOverflowDetected({ topGap, bottomGap });
+            }
+        };
+
+        frameId = requestAnimationFrame(() => {
+            requestAnimationFrame(checkCollision);
+        });
+
+        return () => {
+            if (frameId) cancelAnimationFrame(frameId);
+        };
+    }, [
+        onOverflowDetected,
+        count,
+        cols,
+        targetHeight,
+        fontScale,
+        specialtyFontScale,
+        timeFontScale,
+        headerFontScale,
+        headerOffsetY,
+        tableOffsetY,
+        config.hospitalSubtitle,
+        config.dateSubtitle,
+        config.customMessage,
+        config.photoStyle,
+        selectedDay
+    ]);
+
+    const canvasPaddingX = isSquare ? 44 : 52;
+    const canvasPaddingY = isSquare ? 36 : 48;
+
+    const allGroups = groupDoctorsBySpecialty(doctors);
+    const regularGroups = allGroups.filter((g) => !isGeneralOrMcuSpecialty(g.specialty));
+    const bottomWideGroups = Array.isArray(pinnedBottomDoctors)
+        ? groupDoctorsBySpecialty(pinnedBottomDoctors)
+        : allGroups.filter((g) => isGeneralOrMcuSpecialty(g.specialty));
+    const totalVisibleDoctors = count + (Array.isArray(pinnedBottomDoctors) ? pinnedBottomDoctors.length : 0);
+
+    const getSelectionOutline = (elKey) =>
+        selectedElement === elKey
+            ? {
+                  outline: '4px dashed #3b82f6',
+                  outlineOffset: '8px',
+                  borderRadius: '14px'
+              }
+            : {};
+
+    const handleElementClick = (elKey) => (e) => {
+        if (!onSelectElement) return;
+        e.stopPropagation();
+        onSelectElement(elKey);
+    };
+
+    return (
+        <div
+            ref={canvasRef}
+            id="story-preview"
+            style={{
+                width: '1080px',
+                height: `${targetHeight}px`,
+                padding: `${canvasPaddingY}px ${canvasPaddingX}px`,
+                display: 'flex',
+                flexDirection: 'column',
+                position: 'relative',
+                overflow: 'hidden',
+                boxSizing: 'border-box',
+                fontFamily: FONT_BODY,
+                ...theme.canvasStyle
+            }}
+        >
+            {/* Top Bar + Title combined as Header Area */}
+            <div
+                ref={headerRef}
+                data-editable-box="header"
+                onClick={handleElementClick('header')}
+                title="Klik untuk edit header (logo, judul, subjudul, ukuran & posisi)"
+                style={{
+                    flexShrink: 0,
+                    position: 'relative',
+                    zIndex: 2,
+                    cursor: onSelectElement ? 'pointer' : 'default',
+                    ...getSelectionOutline('header')
+                }}
+            >
+                {/* Top Bar: Logo */}
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'flex-start',
+                        marginBottom: isSquare ? '10px' : '16px'
+                    }}
+                >
+                    <div
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            minHeight: isSquare ? '56px' : '72px'
+                        }}
+                    >
+                        {!logoHidden && (
+                            <img
+                                key={config.logoUrl || '/asset/logo/logo.png'}
+                                src={config.logoUrl || '/asset/logo/logo.png'}
+                                alt="Logo"
+                                crossOrigin="anonymous"
+                                onError={() => setLogoHidden(true)}
+                                onLoad={() => setLogoHidden(false)}
+                                style={{
+                                    height: isSquare ? '64px' : '82px',
+                                    maxWidth: '340px',
+                                    objectFit: 'contain'
+                                }}
+                            />
+                        )}
+                    </div>
+                </div>
+
+                {/* Title, Hospital Subtitle, Day Badge & Optional Date */}
+                <div
+                    style={{
+                        textAlign: 'center',
+                        marginBottom: isSquare ? '18px' : '24px',
+                        transform: `translateY(${headerOffsetY}px)`
+                    }}
+                >
+                    <h1
+                        style={{
+                            margin: 0,
+                            fontFamily: FONT_HEADING,
+                            fontWeight: 800,
+                            fontSize: `${Math.round((isSquare ? 44 : 54) * headerFontScale)}px`,
+                            lineHeight: 1.1,
+                            letterSpacing: '0.02em',
+                            textTransform: 'uppercase'
+                        }}
+                    >
+                        {config.headerTitle || 'JADWAL PRAKTEK DOKTER'}
+                    </h1>
+                    {config.hospitalSubtitle && (
+                        <p
+                            style={{
+                                margin: '6px 0 0',
+                                fontFamily: FONT_HEADING,
+                                fontWeight: 700,
+                                fontSize: `${Math.round((isSquare ? 26 : 32) * headerFontScale)}px`,
+                                letterSpacing: '0.04em',
+                                color: theme.subtitleColor
+                            }}
+                        >
+                            {config.hospitalSubtitle}
+                        </p>
+                    )}
+                    <div style={{ marginTop: isSquare ? '10px' : '14px', display: 'flex', justifyContent: 'center' }}>
+                        <div
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: theme.badgeBg,
+                                color: theme.badgeColor,
+                                padding: isSquare ? '10px 26px' : '12px 34px',
+                                borderRadius: '9999px',
+                                fontFamily: FONT_HEADING,
+                                fontWeight: 800,
+                                fontSize: `${Math.round((isSquare ? 21 : 25) * headerFontScale)}px`,
+                                lineHeight: 1,
+                                letterSpacing: '0.08em',
+                                textTransform: 'uppercase'
+                            }}
+                        >
+                            {config.dayBadgeText?.trim() ? config.dayBadgeText : selectedDay}
+                        </div>
+                    </div>
+                    {config.dateSubtitle && (
+                        <p
+                            style={{
+                                margin: '8px 0 0',
+                                fontFamily: FONT_BODY,
+                                fontWeight: 600,
+                                fontSize: `${Math.round((isSquare ? 22 : 26) * headerFontScale)}px`,
+                                letterSpacing: '0.01em',
+                                color: theme.subtitleColor
+                            }}
+                        >
+                            {config.dateSubtitle}
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            {/* Adaptive Grouped-by-Specialty Tables */}
+            <div
+                style={{
+                    flex: '1 1 auto',
+                    minHeight: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: count <= 6 ? 'center' : 'flex-start',
+                    overflow: 'visible',
+                    transform: `translateY(${tableOffsetY}px)`,
+                    position: 'relative',
+                    zIndex: 1
+                }}
+            >
+                {totalVisibleDoctors === 0 ? (
+                    <div
+                        style={{
+                            textAlign: 'center',
+                            opacity: 0.6,
+                            fontSize: '34px',
+                            fontWeight: 700,
+                            padding: '48px 24px'
+                        }}
+                    >
+                        SILAKAN PILIH DOKTER UNTUK HARI {selectedDay.toUpperCase()}
+                    </div>
+                ) : (() => {
+                    const effectiveCols = Math.min(cols, Math.max(1, regularGroups.length));
+
+                    // Distribute regular specialty tables evenly across columns by estimated visual weight
+                    const columnBuckets = Array.from({ length: effectiveCols }, () => ({
+                        weight: 0,
+                        groups: []
+                    }));
+                    regularGroups.forEach((group) => {
+                        let shortestIdx = 0;
+                        for (let i = 1; i < columnBuckets.length; i++) {
+                            if (columnBuckets[i].weight < columnBuckets[shortestIdx].weight) {
+                                shortestIdx = i;
+                            }
+                        }
+                        columnBuckets[shortestIdx].groups.push(group);
+                        // Header weight (~0.65) + each doctor row (1.0)
+                        columnBuckets[shortestIdx].weight += 0.65 + group.doctors.length;
+                    });
+
+                    return (
+                        <div
+                            ref={gridRef}
+                            data-editable-box="table"
+                            onClick={handleElementClick('table')}
+                            title="Klik untuk edit font, kolom & posisi tabel dokter"
+                            style={{
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                gap: `${metrics.gap}px`,
+                                width: '100%',
+                                cursor: onSelectElement ? 'pointer' : 'default',
+                                ...getSelectionOutline('table')
+                            }}
+                        >
+                            {regularGroups.length > 0 &&
+                                columnBuckets.map((bucket, colIdx) => (
+                                    <div
+                                        key={colIdx}
+                                        style={{
+                                            flex: '1 1 0',
+                                            minWidth: 0,
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: `${metrics.gap}px`
+                                        }}
+                                    >
+                                        {bucket.groups.map((group) => (
+                                            <div
+                                                key={group.specialty}
+                                                style={{
+                                                    borderRadius: `${metrics.radius}px`,
+                                                    overflow: 'hidden',
+                                                    boxSizing: 'border-box',
+                                                    width: '100%',
+                                                    ...theme.cardStyle
+                                                }}
+                                            >
+                                                {/* Specialty Table Header */}
+                                                <div
+                                                    style={{
+                                                        padding: `${Math.max(6, Math.round(metrics.cardPadY * 0.65))}px ${metrics.cardPadX}px`,
+                                                        backgroundColor: theme.groupHeaderBg,
+                                                        borderBottom: `1px solid ${theme.rowDivider}`,
+                                                        fontFamily: FONT_HEADING,
+                                                        fontWeight: 800,
+                                                        fontSize: `${(metrics.specPx * specialtyFontScale).toFixed(1)}px`,
+                                                        lineHeight: 1.2,
+                                                        letterSpacing: '0.03em',
+                                                        textTransform: 'uppercase',
+                                                        color: theme.groupHeaderColor,
+                                                        textAlign: 'left'
+                                                    }}
+                                                >
+                                                    {group.specialty}
+                                                </div>
+
+                                                {/* Doctors in this Specialty */}
+                                                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                                    {group.doctors.map((doc, docIdx) => {
+                                                        const jamPraktek = doc.schedule?.[selectedDay] || '-';
+                                                        return (
+                                                            <div
+                                                                key={doc.id}
+                                                                onClick={(e) => {
+                                                                    if (!onSelectElement) return;
+                                                                    e.stopPropagation();
+                                                                    onSelectElement('table', doc.id);
+                                                                }}
+                                                                style={{
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                    gap: `${effectiveCols === 3 ? 10 : 14}px`,
+                                                                    padding: `${metrics.cardPadY}px ${metrics.cardPadX}px`,
+                                                                    borderTop:
+                                                                        docIdx > 0
+                                                                            ? `1px solid ${theme.rowDivider}`
+                                                                            : 'none',
+                                                                    boxSizing: 'border-box',
+                                                                    minWidth: 0,
+                                                                    cursor: onSelectElement ? 'pointer' : 'default'
+                                                                }}
+                                                            >
+                                                                <DoctorAvatar
+                                                                    src={doc.image_url}
+                                                                    name={doc.name}
+                                                                    size={metrics.avatarSize}
+                                                                    photoStyle={config.photoStyle}
+                                                                    photoAdjust={doc.photoAdjust}
+                                                                    borderColor={theme.avatarBorder}
+                                                                    bgColor={theme.avatarBg}
+                                                                    textColor={theme.avatarText}
+                                                                />
+                                                                <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                                                                    <div
+                                                                        style={{
+                                                                            fontFamily: FONT_HEADING,
+                                                                            fontWeight: 700,
+                                                                            color: theme.nameColor,
+                                                                            fontSize: `${(metrics.namePx * fontScale).toFixed(1)}px`,
+                                                                            lineHeight: 1.2,
+                                                                            letterSpacing: '-0.01em',
+                                                                            wordBreak: 'break-word'
+                                                                        }}
+                                                                    >
+                                                                        {doc.name}
+                                                                    </div>
+                                                                    <div
+                                                                        style={{
+                                                                            display: 'flex',
+                                                                            flexDirection: 'column',
+                                                                            alignItems: 'flex-start',
+                                                                            gap: '4px',
+                                                                            marginTop: `${effectiveCols === 3 ? 5 : 7}px`,
+                                                                            width: '100%',
+                                                                            minWidth: 0
+                                                                        }}
+                                                                    >
+                                                                        {parseScheduleSlots(jamPraktek).map((slot, sIdx) => {
+                                                                            const isExecSlot = slot
+                                                                                .toLowerCase()
+                                                                                .includes('executive');
+                                                                            return (
+                                                                                <AutoFitTimePill
+                                                                                    key={sIdx}
+                                                                                    slot={slot}
+                                                                                    baseFontPx={
+                                                                                        metrics.timePx *
+                                                                                        timeFontScale *
+                                                                                        (isExecSlot ? 0.9 : 1)
+                                                                                    }
+                                                                                    isExecSlot={isExecSlot}
+                                                                                    isCompact={effectiveCols === 3}
+                                                                                    theme={theme}
+                                                                                />
+                                                                            );
+                                                                        })}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ))}
+                        </div>
+                    );
+                })()}
+            </div>
+
+            {/* Lower Bound Wrapper (Pinned Dokter Umum & MCU + Custom Message + Footer) */}
+            <div ref={lowerBoundRef} style={{ flexShrink: 0, position: 'relative', zIndex: 2 }}>
+                {/* Full-width Bottom Tables for Dokter Umum & Medical Check Up pinned right above Footer */}
+                {bottomWideGroups.length > 0 && (
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: `${metrics.gap}px`,
+                            marginTop: isSquare ? '10px' : '14px'
+                        }}
+                    >
+                        {bottomWideGroups.map((group) => {
+                            const wideCols = Math.min(group.doctors.length, Math.max(1, cols));
+                            return (
+                                <div
+                                    key={group.specialty}
+                                    style={{
+                                        borderRadius: `${metrics.radius}px`,
+                                        overflow: 'hidden',
+                                        boxSizing: 'border-box',
+                                        width: '100%',
+                                        ...theme.cardStyle
+                                    }}
+                                >
+                                    <div
+                                        style={{
+                                            padding: `${Math.max(6, Math.round(metrics.cardPadY * 0.65))}px ${metrics.cardPadX}px`,
+                                            backgroundColor: theme.groupHeaderBg,
+                                            borderBottom: `1px solid ${theme.rowDivider}`,
+                                            fontFamily: FONT_HEADING,
+                                            fontWeight: 800,
+                                            fontSize: `${(metrics.specPx * specialtyFontScale).toFixed(1)}px`,
+                                            lineHeight: 1.2,
+                                            letterSpacing: '0.03em',
+                                            textTransform: 'uppercase',
+                                            color: theme.groupHeaderColor,
+                                            textAlign: 'left'
+                                        }}
+                                    >
+                                        {group.specialty}
+                                    </div>
+                                    <div
+                                        style={{
+                                            display: 'grid',
+                                            gridTemplateColumns: `repeat(${wideCols}, minmax(0, 1fr))`
+                                        }}
+                                    >
+                                        {group.doctors.map((doc, docIdx) => {
+                                            const jamPraktek = doc.schedule?.[selectedDay] || '-';
+                                            return (
+                                                <div
+                                                    key={doc.id}
+                                                    onClick={(e) => {
+                                                        if (!onSelectElement) return;
+                                                        e.stopPropagation();
+                                                        onSelectElement('table', doc.id);
+                                                    }}
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '14px',
+                                                        padding: `${metrics.cardPadY}px ${metrics.cardPadX}px`,
+                                                        borderLeft:
+                                                            wideCols > 1 && docIdx % wideCols !== 0
+                                                                ? `1px solid ${theme.rowDivider}`
+                                                                : 'none',
+                                                        borderTop:
+                                                            docIdx >= wideCols
+                                                                ? `1px solid ${theme.rowDivider}`
+                                                                : 'none',
+                                                        boxSizing: 'border-box',
+                                                        minWidth: 0,
+                                                        cursor: onSelectElement ? 'pointer' : 'default'
+                                                    }}
+                                                >
+                                                    <DoctorAvatar
+                                                        src={doc.image_url}
+                                                        name={doc.name}
+                                                        size={metrics.avatarSize}
+                                                        photoStyle={config.photoStyle}
+                                                        photoAdjust={doc.photoAdjust}
+                                                        borderColor={theme.avatarBorder}
+                                                        bgColor={theme.avatarBg}
+                                                        textColor={theme.avatarText}
+                                                    />
+                                                    <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                                                        <div
+                                                            style={{
+                                                                fontFamily: FONT_HEADING,
+                                                                fontWeight: 700,
+                                                                color: theme.nameColor,
+                                                                fontSize: `${(metrics.namePx * fontScale).toFixed(1)}px`,
+                                                                lineHeight: 1.2,
+                                                                letterSpacing: '-0.01em',
+                                                                wordBreak: 'break-word'
+                                                            }}
+                                                        >
+                                                            {doc.name}
+                                                        </div>
+                                                        <div
+                                                            style={{
+                                                                display: 'flex',
+                                                                flexDirection: 'column',
+                                                                alignItems: 'flex-start',
+                                                                gap: '4px',
+                                                                marginTop: '6px',
+                                                                width: '100%',
+                                                                minWidth: 0
+                                                            }}
+                                                        >
+                                                            {parseScheduleSlots(jamPraktek).map((slot, sIdx) => {
+                                                                const isExecSlot = slot
+                                                                    .toLowerCase()
+                                                                    .includes('executive');
+                                                                return (
+                                                                    <AutoFitTimePill
+                                                                        key={sIdx}
+                                                                        slot={slot}
+                                                                        baseFontPx={
+                                                                            metrics.timePx *
+                                                                            timeFontScale *
+                                                                            (isExecSlot ? 0.9 : 1)
+                                                                        }
+                                                                        isExecSlot={isExecSlot}
+                                                                        isCompact={false}
+                                                                        theme={theme}
+                                                                    />
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+                {/* Optional Custom Message */}
+                {config.customMessage && (
+                    <div
+                        data-editable-box="message"
+                        onClick={handleElementClick('message')}
+                        title="Klik untuk edit pesan tambahan"
+                        style={{
+                            textAlign: 'center',
+                            marginTop: isSquare ? '14px' : '20px',
+                            padding: isSquare ? '10px 20px' : '14px 28px',
+                            borderRadius: '14px',
+                            backgroundColor: theme.badgeBg,
+                            fontWeight: 600,
+                            fontSize: `${Math.round((isSquare ? 20 : 24) * Math.min(1.15, Math.max(0.85, fontScale)))}px`,
+                            lineHeight: 1.35,
+                            cursor: onSelectElement ? 'pointer' : 'default',
+                            ...getSelectionOutline('message')
+                        }}
+                    >
+                        {config.customMessage}
+                    </div>
+                )}
+
+                {/* Footer */}
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginTop: isSquare ? '12px' : '18px',
+                        padding:
+                            config.theme === 'solid-white' || config.theme === 'white-dots'
+                                ? '4px 0 0'
+                                : '8px 14px',
+                        borderRadius:
+                            config.theme === 'solid-white' || config.theme === 'white-dots'
+                                ? '0px'
+                                : '14px',
+                        backgroundColor:
+                            config.theme === 'solid-white' || config.theme === 'white-dots'
+                                ? 'transparent'
+                                : 'rgba(255, 255, 255, 0.94)'
+                    }}
+                >
+                    <img
+                        src="/asset/logo/footer2.png"
+                        alt="RSU Siloam Ambon Footer"
+                        crossOrigin="anonymous"
+                        style={{
+                            width: '100%',
+                            height: 'auto',
+                            display: 'block',
+                            objectFit: 'contain'
+                        }}
+                    />
+                </div>
+            </div>
+        </div>
+    );
+};
