@@ -805,13 +805,13 @@ export const JadwalA4Canvas = ({
             {/* Footer Banner */}
             <div style={{ flexShrink: 0, marginTop: '6px' }}>
                 <img
-                    src="/asset/logo/footer2.png"
+                    src="/asset/logo/footer-a4.png"
                     alt="RSU Siloam Ambon Footer"
                     crossOrigin="anonymous"
                     style={{
                         width: '100%',
                         height: 'auto',
-                        maxHeight: isLandscape ? '58px' : '70px',
+                        maxHeight: isLandscape ? '64px' : '78px',
                         display: 'block',
                         objectFit: 'contain'
                     }}
