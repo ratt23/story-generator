@@ -1,0 +1,70 @@
+export const A4_DIMENSIONS = {
+    portrait: { width: 1240, height: 1754, label: 'A4 Portrait (210 × 297 mm)' },
+    landscape: { width: 1754, height: 1240, label: 'A4 Landscape (297 × 210 mm)' }
+};
+
+export const A4_THEMES = [
+    {
+        id: 'siloam-dots',
+        label: 'Siloam Biru Dots',
+        canvasBg: '#ffffff',
+        canvasBgImage: 'radial-gradient(circle, #cbd5e1 1.2px, transparent 1.2px)',
+        canvasBgSize: '22px 22px',
+        primary: '#0B3E75',
+        primaryGradient: 'linear-gradient(90deg, #125293 0%, #0B3E75 100%)',
+        accentBg: '#EEF5FC',
+        accentText: '#0B3E75',
+        groupBg: '#125293',
+        groupText: '#FDE68A',
+        rowEven: '#ffffff',
+        rowOdd: '#F8FAFC',
+        border: '#CBD5E1',
+        textMain: '#0F172A',
+        textMuted: '#64748B',
+        execBg: '#FEF3C7',
+        execText: '#0B3E75',
+        execBorder: '#FDE68A'
+    },
+    {
+        id: 'clean-white',
+        label: 'Putih Bersih (Hemat Tinta)',
+        canvasBg: '#ffffff',
+        canvasBgImage: 'none',
+        canvasBgSize: 'auto',
+        primary: '#0F172A',
+        primaryGradient: 'linear-gradient(90deg, #1E3A8A 0%, #0F172A 100%)',
+        accentBg: '#F1F5F9',
+        accentText: '#0F172A',
+        groupBg: '#E2E8F0',
+        groupText: '#0F172A',
+        rowEven: '#ffffff',
+        rowOdd: '#F8FAFC',
+        border: '#CBD5E1',
+        textMain: '#0F172A',
+        textMuted: '#64748B',
+        execBg: '#FEF3C7',
+        execText: '#92400E',
+        execBorder: '#FCD34D'
+    },
+    {
+        id: 'siloam-royal',
+        label: 'Biru Royal Elegan',
+        canvasBg: '#F8FBFF',
+        canvasBgImage: 'none',
+        canvasBgSize: 'auto',
+        primary: '#16599A',
+        primaryGradient: 'linear-gradient(90deg, #1E6BB8 0%, #0F4985 100%)',
+        accentBg: '#E0EEFF',
+        accentText: '#0B3E75',
+        groupBg: '#16599A',
+        groupText: '#ffffff',
+        rowEven: '#ffffff',
+        rowOdd: '#F1F7FE',
+        border: '#BFDBFE',
+        textMain: '#0F172A',
+        textMuted: '#475569',
+        execBg: '#FEF3C7',
+        execText: '#0B3E75',
+        execBorder: '#FDE68A'
+    }
+];

@@ -4,8 +4,10 @@ import '@fontsource/aileron/600.css';
 import '@fontsource/aileron/700.css';
 import '@fontsource/aileron/800.css';
 import { getDoctorInitials } from '../../utils/imageHelper';
+import { SCHEDULE_DAYS } from '../../hooks/useScheduleDoctors';
 import {
     STORY_JADWAL_THEMES,
+    getCanvasDimensions,
     getGridColumns,
     groupDoctorsBySpecialty,
     isGeneralOrMcuSpecialty
@@ -116,9 +118,118 @@ function AutoFitTimePill({ slot, baseFontPx, isExecSlot, isCompact, theme }) {
     );
 }
 
+const SHORT_DAY_MAP = {
+    Senin: 'Sen',
+    Selasa: 'Sel',
+    Rabu: 'Rab',
+    Kamis: 'Kam',
+    Jumat: 'Jum',
+    Sabtu: 'Sab',
+    Minggu: 'Min'
+};
+
+function formatDayGroupLabel(dayIndices) {
+    if (!dayIndices.length) return '';
+    // Group consecutive indices into ranges like "Sen - Jum"
+    const ranges = [];
+    let start = dayIndices[0];
+    let prev = dayIndices[0];
+    for (let i = 1; i < dayIndices.length; i++) {
+        if (dayIndices[i] === prev + 1) {
+            prev = dayIndices[i];
+        } else {
+            ranges.push([start, prev]);
+            start = dayIndices[i];
+            prev = dayIndices[i];
+        }
+    }
+    ranges.push([start, prev]);
+
+    return ranges
+        .map(([s, e]) => {
+            const sName = SHORT_DAY_MAP[SCHEDULE_DAYS[s]] || SCHEDULE_DAYS[s];
+            const eName = SHORT_DAY_MAP[SCHEDULE_DAYS[e]] || SCHEDULE_DAYS[e];
+            if (e - s >= 2) return `${sName}-${eName}`;
+            if (e - s === 1) return `${sName}, ${eName}`;
+            return sName;
+        })
+        .join(', ');
+}
+
+function getWeeklyCompactEntries(schedule) {
+    const slotMap = new Map();
+    SCHEDULE_DAYS.forEach((day, idx) => {
+        const raw = schedule?.[day];
+        if (!raw) return;
+        const slots = parseScheduleSlots(raw);
+        slots.forEach((slot) => {
+            const key = slot.trim();
+            if (!key || key === '-') return;
+            if (!slotMap.has(key)) {
+                slotMap.set(key, []);
+            }
+            const arr = slotMap.get(key);
+            if (!arr.includes(idx)) arr.push(idx);
+        });
+    });
+
+    return Array.from(slotMap.entries())
+        .map(([slot, indices]) => {
+            indices.sort((a, b) => a - b);
+            return {
+                dayLabel: formatDayGroupLabel(indices),
+                firstDayIdx: indices[0],
+                slot
+            };
+        })
+        .sort((a, b) => a.firstDayIdx - b.firstDayIdx);
+}
+
 function getDensityMetrics(count, format, cols) {
     const isSquare = format === 'square';
+    const isA4 = format === 'a4';
     const rows = Math.max(1, Math.ceil(count / cols));
+
+    if (isA4) {
+        if (cols === 1) {
+            const tight = count > 14;
+            return {
+                cardPadX: 16,
+                cardPadY: tight ? 6 : 9,
+                avatarSize: tight ? 36 : 44,
+                namePx: tight ? 13.5 : 15.5,
+                specPx: tight ? 13 : 15,
+                timePx: tight ? 11.5 : 13,
+                gap: tight ? 8 : 11,
+                radius: 12
+            };
+        }
+        if (cols === 2) {
+            const veryTight = rows >= 14;
+            const tight = rows >= 9;
+            return {
+                cardPadX: veryTight ? 10 : 14,
+                cardPadY: veryTight ? 6 : tight ? 8 : 11,
+                avatarSize: veryTight ? 38 : tight ? 46 : 56,
+                namePx: veryTight ? 13.5 : tight ? 15 : 17.5,
+                specPx: veryTight ? 12.5 : tight ? 13.5 : 15,
+                timePx: veryTight ? 11.5 : tight ? 12.5 : 14,
+                gap: veryTight ? 7 : tight ? 9 : 12,
+                radius: 12
+            };
+        }
+        // A4 3 columns
+        return {
+            cardPadX: 9,
+            cardPadY: 6,
+            avatarSize: 36,
+            namePx: 12.5,
+            specPx: 11.5,
+            timePx: 10.5,
+            gap: 7,
+            radius: 10
+        };
+    }
 
     if (cols === 1) {
         if (isSquare) {
@@ -472,7 +583,8 @@ export const StoryJadwalCanvas = ({
     const lowerBoundRef = useRef(null);
 
     const isSquare = config.format === 'square';
-    const targetHeight = isSquare ? 1080 : 1920;
+    const isA4 = config.format === 'a4';
+    const { width: targetWidth, height: targetHeight } = getCanvasDimensions(config.format);
     const theme = STORY_JADWAL_THEMES.find((t) => t.id === config.theme) || STORY_JADWAL_THEMES[0];
     const count = doctors.length;
     const cols =
@@ -541,8 +653,8 @@ export const StoryJadwalCanvas = ({
         selectedDay
     ]);
 
-    const canvasPaddingX = isSquare ? 44 : 52;
-    const canvasPaddingY = isSquare ? 36 : 48;
+    const canvasPaddingX = isA4 ? 36 : isSquare ? 44 : 52;
+    const canvasPaddingY = isA4 ? 28 : isSquare ? 36 : 48;
 
     const allGroups = groupDoctorsBySpecialty(doctors);
     const regularGroups = allGroups.filter((g) => !isGeneralOrMcuSpecialty(g.specialty));
@@ -571,7 +683,7 @@ export const StoryJadwalCanvas = ({
             ref={canvasRef}
             id="story-preview"
             style={{
-                width: '1080px',
+                width: `${targetWidth}px`,
                 height: `${targetHeight}px`,
                 padding: `${canvasPaddingY}px ${canvasPaddingX}px`,
                 display: 'flex',
@@ -684,7 +796,11 @@ export const StoryJadwalCanvas = ({
                                 textTransform: 'uppercase'
                             }}
                         >
-                            {config.dayBadgeText?.trim() ? config.dayBadgeText : selectedDay}
+                            {config.dayBadgeText?.trim()
+                                ? config.dayBadgeText
+                                : isA4
+                                  ? 'SENIN - MINGGU'
+                                  : selectedDay}
                         </div>
                     </div>
                     {config.dateSubtitle && (
@@ -863,30 +979,54 @@ export const StoryJadwalCanvas = ({
                                                                             flexDirection: 'column',
                                                                             alignItems: 'flex-start',
                                                                             gap: '4px',
-                                                                            marginTop: `${effectiveCols === 3 ? 5 : 7}px`,
+                                                                            marginTop: `${effectiveCols === 3 ? 4 : 6}px`,
                                                                             width: '100%',
                                                                             minWidth: 0
                                                                         }}
                                                                     >
-                                                                        {parseScheduleSlots(jamPraktek).map((slot, sIdx) => {
-                                                                            const isExecSlot = slot
-                                                                                .toLowerCase()
-                                                                                .includes('executive');
-                                                                            return (
-                                                                                <AutoFitTimePill
-                                                                                    key={sIdx}
-                                                                                    slot={slot}
-                                                                                    baseFontPx={
-                                                                                        metrics.timePx *
-                                                                                        timeFontScale *
-                                                                                        (isExecSlot ? 0.9 : 1)
-                                                                                    }
-                                                                                    isExecSlot={isExecSlot}
-                                                                                    isCompact={effectiveCols === 3}
-                                                                                    theme={theme}
-                                                                                />
-                                                                            );
-                                                                        })}
+                                                                        {isA4
+                                                                            ? getWeeklyCompactEntries(doc.schedule).map(
+                                                                                  (entry, eIdx) => {
+                                                                                      const isExecSlot = entry.slot
+                                                                                          .toLowerCase()
+                                                                                          .includes('executive');
+                                                                                      return (
+                                                                                          <AutoFitTimePill
+                                                                                              key={eIdx}
+                                                                                              slot={`${entry.dayLabel}: ${entry.slot}`}
+                                                                                              baseFontPx={
+                                                                                                  metrics.timePx *
+                                                                                                  timeFontScale *
+                                                                                                  (isExecSlot ? 0.92 : 1)
+                                                                                              }
+                                                                                              isExecSlot={isExecSlot}
+                                                                                              isCompact={effectiveCols >= 2}
+                                                                                              theme={theme}
+                                                                                          />
+                                                                                      );
+                                                                                  }
+                                                                              )
+                                                                            : parseScheduleSlots(jamPraktek).map(
+                                                                                  (slot, sIdx) => {
+                                                                                      const isExecSlot = slot
+                                                                                          .toLowerCase()
+                                                                                          .includes('executive');
+                                                                                      return (
+                                                                                          <AutoFitTimePill
+                                                                                              key={sIdx}
+                                                                                              slot={slot}
+                                                                                              baseFontPx={
+                                                                                                  metrics.timePx *
+                                                                                                  timeFontScale *
+                                                                                                  (isExecSlot ? 0.9 : 1)
+                                                                                              }
+                                                                                              isExecSlot={isExecSlot}
+                                                                                              isCompact={effectiveCols === 3}
+                                                                                              theme={theme}
+                                                                                          />
+                                                                                      );
+                                                                                  }
+                                                                              )}
                                                                     </div>
                                                                 </div>
                                                             </div>
@@ -1013,25 +1153,47 @@ export const StoryJadwalCanvas = ({
                                                                 minWidth: 0
                                                             }}
                                                         >
-                                                            {parseScheduleSlots(jamPraktek).map((slot, sIdx) => {
-                                                                const isExecSlot = slot
-                                                                    .toLowerCase()
-                                                                    .includes('executive');
-                                                                return (
-                                                                    <AutoFitTimePill
-                                                                        key={sIdx}
-                                                                        slot={slot}
-                                                                        baseFontPx={
-                                                                            metrics.timePx *
-                                                                            timeFontScale *
-                                                                            (isExecSlot ? 0.9 : 1)
-                                                                        }
-                                                                        isExecSlot={isExecSlot}
-                                                                        isCompact={false}
-                                                                        theme={theme}
-                                                                    />
-                                                                );
-                                                            })}
+                                                            {isA4
+                                                                ? getWeeklyCompactEntries(doc.schedule).map(
+                                                                      (entry, eIdx) => {
+                                                                          const isExecSlot = entry.slot
+                                                                              .toLowerCase()
+                                                                              .includes('executive');
+                                                                          return (
+                                                                              <AutoFitTimePill
+                                                                                  key={eIdx}
+                                                                                  slot={`${entry.dayLabel}: ${entry.slot}`}
+                                                                                  baseFontPx={
+                                                                                      metrics.timePx *
+                                                                                      timeFontScale *
+                                                                                      (isExecSlot ? 0.92 : 1)
+                                                                                  }
+                                                                                  isExecSlot={isExecSlot}
+                                                                                  isCompact={false}
+                                                                                  theme={theme}
+                                                                              />
+                                                                          );
+                                                                      }
+                                                                  )
+                                                                : parseScheduleSlots(jamPraktek).map((slot, sIdx) => {
+                                                                      const isExecSlot = slot
+                                                                          .toLowerCase()
+                                                                          .includes('executive');
+                                                                      return (
+                                                                          <AutoFitTimePill
+                                                                              key={sIdx}
+                                                                              slot={slot}
+                                                                              baseFontPx={
+                                                                                  metrics.timePx *
+                                                                                  timeFontScale *
+                                                                                  (isExecSlot ? 0.9 : 1)
+                                                                              }
+                                                                              isExecSlot={isExecSlot}
+                                                                              isCompact={false}
+                                                                              theme={theme}
+                                                                          />
+                                                                      );
+                                                                  })}
                                                         </div>
                                                     </div>
                                                 </div>

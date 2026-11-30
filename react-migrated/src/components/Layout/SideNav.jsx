@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Home, FileText, Sparkles, LayoutDashboard, Settings, BookOpen, Calendar, CalendarDays } from 'lucide-react';
+import { Home, FileText, Sparkles, LayoutDashboard, Settings, BookOpen, Calendar, CalendarDays, FileSpreadsheet } from 'lucide-react';
 import clsx from 'clsx';
 
 const APP_VERSION = 'v3.1.0';
@@ -13,6 +13,7 @@ export const SideNav = ({ className = '' }) => {
         { name: 'Executive Brochure', path: '/executive-brochure', icon: <FileText size={20} className="text-amber-500" /> },
         { name: 'Story Cuti Dokter', path: '/', icon: <Home size={20} /> },
         { name: 'Story Jadwal Dokter', path: '/story-jadwal', icon: <CalendarDays size={20} />, isNew: true },
+        { name: 'Jadwal Dokter A4', path: '/jadwal-a4', icon: <FileSpreadsheet size={20} />, isNew: true },
         { name: 'Brochure Generator', path: '/brochure', icon: <FileText size={20} /> },
         { name: 'Welcome Board', path: '/welcome', icon: <LayoutDashboard size={20} /> },
     ];

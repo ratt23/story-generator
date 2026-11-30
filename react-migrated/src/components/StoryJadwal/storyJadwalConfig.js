@@ -149,10 +149,26 @@ export const STORY_JADWAL_THEMES = [
     }
 ];
 
+export function getCanvasDimensions(format) {
+    if (format === 'square') {
+        return { width: 1080, height: 1080 };
+    }
+    if (format === 'a4') {
+        // Exact A4 portrait ratio (210mm x 297mm) at 150 DPI
+        return { width: 1240, height: 1754 };
+    }
+    return { width: 1080, height: 1920 };
+}
+
 export function getGridColumns(count, format) {
     if (format === 'square') {
         if (count <= 4) return 1;
         if (count <= 10) return 2;
+        return 3;
+    }
+    if (format === 'a4') {
+        if (count <= 10) return 1;
+        if (count <= 34) return 2;
         return 3;
     }
     // story (9:16)

@@ -2,13 +2,14 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { toPng } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useScheduleDoctors, getTodayDayName } from '../../hooks/useScheduleDoctors';
+import { useScheduleDoctors, getTodayDayName, SCHEDULE_DAYS } from '../../hooks/useScheduleDoctors';
 import { StoryJadwalControls } from './StoryJadwalControls';
 import { StoryJadwalCanvas } from './StoryJadwalCanvas';
 import { StoryJadwalQuickInspector } from './StoryJadwalQuickInspector';
 import {
     splitDoctorsIntoSlides,
     getGridColumns,
+    getCanvasDimensions,
     isGeneralOrMcuSpecialty
 } from './storyJadwalConfig';
 import { ZoomControls } from '../Preview/ZoomControls';
@@ -52,10 +53,15 @@ export const StoryJadwalPage = () => {
         theme: 'white-dots'
     });
 
-    // Doctors practicing on the selected day (with custom specialty & photo overrides applied), sorted by specialty ASC then name ASC
+    // Doctors for the selected day — or ALL doctors with any schedule when format === 'a4'
     const dayDoctors = useMemo(() => {
+        const isA4 = config.format === 'a4';
         return doctors
-            .filter((doc) => Boolean(doc.schedule?.[selectedDay]))
+            .filter((doc) =>
+                isA4
+                    ? SCHEDULE_DAYS.some((d) => Boolean(doc.schedule?.[d]))
+                    : Boolean(doc.schedule?.[selectedDay])
+            )
             .map((doc) => ({
                 ...doc,
                 originalSpecialty: doc.specialty,
@@ -73,7 +79,7 @@ export const StoryJadwalPage = () => {
                 if (specCmp !== 0) return specCmp;
                 return (a.name || '').localeCompare(b.name || '', 'id', { sensitivity: 'base' });
             });
-    }, [doctors, selectedDay, customSpecialties, customPhotoAdjusts]);
+    }, [doctors, selectedDay, config.format, customSpecialties, customPhotoAdjusts]);
 
     // Auto-select all doctors practicing on the selected day whenever day or loaded data changes
     const dayDoctorIdsKey = useMemo(() => dayDoctors.map((d) => d.id).join('|'), [dayDoctors]);
@@ -225,8 +231,25 @@ export const StoryJadwalPage = () => {
     };
 
     const handleUpdateConfig = (patch) => {
-        setConfig((prev) => ({ ...prev, ...patch }));
-        if (patch.slideCount !== undefined) {
+        setConfig((prev) => {
+            const next = { ...prev, ...patch };
+            // When switching to A4 (All Schedules), apply balanced A4 defaults automatically
+            if (patch.format === 'a4' && prev.format !== 'a4') {
+                next.headerOffsetY = 0;
+                next.tableOffsetY = 0;
+                next.fontScale = 100;
+                next.specialtyFontScale = 100;
+                next.timeFontScale = 100;
+            } else if (patch.format && patch.format !== 'a4' && prev.format === 'a4') {
+                next.headerOffsetY = 56;
+                next.tableOffsetY = 98;
+                next.fontScale = 120;
+                next.specialtyFontScale = 135;
+                next.timeFontScale = 160;
+            }
+            return next;
+        });
+        if (patch.slideCount !== undefined || patch.format !== undefined) {
             setActiveSlideIndex(0);
         }
     };
@@ -241,8 +264,7 @@ export const StoryJadwalPage = () => {
     const fitToScreen = useCallback(() => {
         if (!containerRef.current) return;
         const rect = containerRef.current.getBoundingClientRect();
-        const targetWidth = 1080;
-        const targetHeight = config.format === 'square' ? 1080 : 1920;
+        const { width: targetWidth, height: targetHeight } = getCanvasDimensions(config.format);
 
         const cWidth = rect.width || window.innerWidth;
         const cHeight = rect.height || window.innerHeight - 64;
@@ -340,8 +362,7 @@ export const StoryJadwalPage = () => {
 
         let exportWrapper = null;
         try {
-            const targetWidth = 1080;
-            const targetHeight = config.format === 'square' ? 1080 : 1920;
+            const { width: targetWidth, height: targetHeight } = getCanvasDimensions(config.format);
 
             exportWrapper = document.createElement('div');
             exportWrapper.style.position = 'fixed';
@@ -413,8 +434,14 @@ export const StoryJadwalPage = () => {
                 dataUrl = canvas.toDataURL('image/png', 1.0);
             }
 
-            const slideSuffix = totalSlides > 1 ? `-slide-${slideIdx + 1}` : '';
-            const filename = `story-jadwal-${selectedDay.toLowerCase()}${slideSuffix}-${config.format}.png`;
+            const slideSuffix =
+                totalSlides > 1
+                    ? `-${config.format === 'a4' ? 'hal' : 'slide'}-${slideIdx + 1}`
+                    : '';
+            const filename =
+                config.format === 'a4'
+                    ? `jadwal-dokter-semua-hari${slideSuffix}-a4.png`
+                    : `story-jadwal-${selectedDay.toLowerCase()}${slideSuffix}-${config.format}.png`;
             await downloadPngFile(dataUrl, filename);
         } finally {
             if (exportWrapper && exportWrapper.parentNode) {

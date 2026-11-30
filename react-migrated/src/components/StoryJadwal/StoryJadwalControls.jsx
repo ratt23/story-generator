@@ -35,6 +35,7 @@ export const StoryJadwalControls = ({
 }) => {
     const [editingSpecialtyId, setEditingSpecialtyId] = useState(null);
     const selectedCount = selectedDoctorIds.length;
+    const isA4 = config.format === 'a4';
     const currentSlideDoctors = slides[activeSlideIndex] || [];
     const activeCols =
         config.columnMode === 'auto'
@@ -82,25 +83,31 @@ export const StoryJadwalControls = ({
                             </button>
                         </div>
 
-                        <div className="grid grid-cols-4 gap-1.5">
-                            {SCHEDULE_DAYS.map((day) => {
-                                const isActive = selectedDay === day;
-                                return (
-                                    <button
-                                        key={day}
-                                        type="button"
-                                        onClick={() => onSelectDay(day)}
-                                        className={`px-2 py-1.5 rounded-md text-xs font-semibold transition-colors border ${
-                                            isActive
-                                                ? 'bg-[#1e3a8a] text-white border-[#1e3a8a] shadow-xs'
-                                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                                        }`}
-                                    >
-                                        {day}
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        {isA4 ? (
+                            <div className="text-xs font-medium text-[#1e3a8a] bg-blue-50 border border-blue-200 rounded-md px-3 py-2">
+                                Mode <strong>A4 Semua Jadwal</strong> aktif — menampilkan jadwal lengkap semua dokter (Senin–Minggu).
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-4 gap-1.5">
+                                {SCHEDULE_DAYS.map((day) => {
+                                    const isActive = selectedDay === day;
+                                    return (
+                                        <button
+                                            key={day}
+                                            type="button"
+                                            onClick={() => onSelectDay(day)}
+                                            className={`px-2 py-1.5 rounded-md text-xs font-semibold transition-colors border ${
+                                                isActive
+                                                    ? 'bg-[#1e3a8a] text-white border-[#1e3a8a] shadow-xs'
+                                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                                            }`}
+                                        >
+                                            {day}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </section>
 
                     {/* 2. Kontrol Dokter */}
@@ -175,7 +182,11 @@ export const StoryJadwalControls = ({
                             ) : (
                                 filteredDoctors.map((doc) => {
                                     const checked = selectedDoctorIds.includes(doc.id);
-                                    const jam = doc.schedule?.[selectedDay] || '-';
+                                    const jam = isA4
+                                        ? SCHEDULE_DAYS.filter((d) => Boolean(doc.schedule?.[d]))
+                                              .map((d) => `${d.slice(0, 3)}: ${String(doc.schedule[d]).replace(/\n/g, ' | ')}`)
+                                              .join('\n') || '-'
+                                        : doc.schedule?.[selectedDay] || '-';
                                     const isEditingSpec = editingSpecialtyId === doc.id;
                                     const isCustomized = customSpecialties[doc.id] !== undefined;
                                     return (
@@ -403,30 +414,42 @@ export const StoryJadwalControls = ({
                         {/* Format */}
                         <div className="space-y-1.5">
                             <label className="block text-xs font-semibold text-slate-700">Format Kanvas</label>
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-3 gap-1.5">
                                 <button
                                     type="button"
                                     onClick={() => onUpdateConfig({ format: 'story' })}
-                                    className={`px-3 py-2 text-xs font-semibold rounded-md border text-center transition-colors ${
+                                    className={`px-2 py-2 text-xs font-semibold rounded-md border text-center transition-colors ${
                                         config.format === 'story'
                                             ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
                                             : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                                     }`}
                                 >
                                     Story (9:16)
-                                    <span className="block text-[10px] opacity-80 font-normal">1080 × 1920 px</span>
+                                    <span className="block text-[10px] opacity-80 font-normal">1080 × 1920</span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => onUpdateConfig({ format: 'square' })}
-                                    className={`px-3 py-2 text-xs font-semibold rounded-md border text-center transition-colors ${
+                                    className={`px-2 py-2 text-xs font-semibold rounded-md border text-center transition-colors ${
                                         config.format === 'square'
                                             ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
                                             : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                                     }`}
                                 >
                                     Square (1:1)
-                                    <span className="block text-[10px] opacity-80 font-normal">1080 × 1080 px</span>
+                                    <span className="block text-[10px] opacity-80 font-normal">1080 × 1080</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onUpdateConfig({ format: 'a4' })}
+                                    className={`px-2 py-2 text-xs font-semibold rounded-md border text-center transition-colors ${
+                                        config.format === 'a4'
+                                            ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
+                                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    A4 (Semua)
+                                    <span className="block text-[10px] opacity-80 font-normal">1240 × 1754</span>
                                 </button>
                             </div>
                         </div>
@@ -441,7 +464,7 @@ export const StoryJadwalControls = ({
                                 type="text"
                                 value={config.dayBadgeText}
                                 onChange={(e) => onUpdateConfig({ dayBadgeText: e.target.value })}
-                                placeholder={selectedDay.toUpperCase()}
+                                placeholder={isA4 ? 'SENIN - MINGGU' : selectedDay.toUpperCase()}
                                 className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]/20 focus:border-[#1e3a8a]"
                             />
                         </div>
