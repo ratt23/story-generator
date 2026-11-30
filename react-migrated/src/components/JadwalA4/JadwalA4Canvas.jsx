@@ -765,14 +765,13 @@ export const JadwalA4Canvas = ({
                 )}
             </div>
 
-            {/* Note + Legend */}
+            {/* Note */}
             <div
                 style={{
                     flexShrink: 0,
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
+                    justifyContent: 'flex-start',
                     marginTop: '8px',
                     padding: '5px 10px',
                     borderRadius: '6px',
@@ -783,22 +782,6 @@ export const JadwalA4Canvas = ({
             >
                 <span style={{ fontWeight: 600 }}>
                     {config.customNote || '*Jadwal dapat berubah sewaktu-waktu. Reservasi melalui aplikasi MySiloam.'}
-                </span>
-                <span
-                    style={{
-                        display: 'inline-block',
-                        padding: '1.5px 7px',
-                        borderRadius: '4px',
-                        backgroundColor: theme.execBg,
-                        border: `1px solid ${theme.execBorder}`,
-                        color: theme.execText,
-                        fontWeight: 700,
-                        fontStyle: 'italic',
-                        fontSize: '10.5px',
-                        flexShrink: 0
-                    }}
-                >
-                    Executive Clinic
                 </span>
             </div>
 
