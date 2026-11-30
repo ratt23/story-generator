@@ -3,8 +3,7 @@ import '@fontsource/aileron/400.css';
 import '@fontsource/aileron/600.css';
 import '@fontsource/aileron/700.css';
 import '@fontsource/aileron/800.css';
-import { getDoctorInitials } from '../../utils/imageHelper';
-import { groupDoctorsBySpecialty } from '../StoryJadwal/storyJadwalConfig';
+import { groupDoctorsBySpecialty, isGeneralOrMcuSpecialty } from '../StoryJadwal/storyJadwalConfig';
 import { A4_DIMENSIONS, A4_THEMES } from './jadwalA4Config';
 
 const FONT_HEADING = "'Aileron', 'Helvetica Neue', Helvetica, Arial, sans-serif";
@@ -19,61 +18,6 @@ const SHORT_DAY_LABEL = {
     Sabtu: 'Sab',
     Minggu: 'Min'
 };
-
-function MiniAvatar({ src, name, size, borderColor }) {
-    const [failed, setFailed] = useState(false);
-
-    if (!src || failed) {
-        return (
-            <div
-                style={{
-                    width: `${size}px`,
-                    height: `${size}px`,
-                    borderRadius: '9999px',
-                    backgroundColor: '#0B3E75',
-                    color: '#FDE68A',
-                    border: `1.5px solid ${borderColor}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: `${Math.max(7, Math.round(size * 0.36))}px`,
-                    fontWeight: 800,
-                    flexShrink: 0
-                }}
-            >
-                {getDoctorInitials(name)}
-            </div>
-        );
-    }
-
-    return (
-        <div
-            style={{
-                width: `${size}px`,
-                height: `${size}px`,
-                borderRadius: '9999px',
-                overflow: 'hidden',
-                border: `1.5px solid ${borderColor}`,
-                backgroundColor: '#ffffff',
-                flexShrink: 0
-            }}
-        >
-            <img
-                src={src}
-                alt={name}
-                crossOrigin="anonymous"
-                onError={() => setFailed(true)}
-                style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    objectPosition: 'top center',
-                    display: 'block'
-                }}
-            />
-        </div>
-    );
-}
 
 function parseDaySlots(rawValue) {
     if (!rawValue || !String(rawValue).trim()) return [];
@@ -232,9 +176,9 @@ function renderCompactWeeklySchedule(schedule, days, fontPx, theme) {
                         style={{
                             fontFamily: FONT_HEADING,
                             fontWeight: 800,
-                            fontSize: `${Math.max(7, fontPx * 0.94).toFixed(1)}px`,
+                            fontSize: `${Math.max(7.5, fontPx * 0.94).toFixed(1)}px`,
                             color: theme.primary,
-                            minWidth: '48px',
+                            minWidth: '42px',
                             flexShrink: 0
                         }}
                     >
@@ -311,10 +255,13 @@ export const JadwalA4Canvas = ({
         ? ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
         : ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
-    const groups = groupDoctorsBySpecialty(doctors);
+    const allGroups = groupDoctorsBySpecialty(doctors);
+    const regularGroups = allGroups.filter((g) => !isGeneralOrMcuSpecialty(g.specialty));
+    const generalMcuGroups = allGroups.filter((g) => isGeneralOrMcuSpecialty(g.specialty));
+    const groups = allGroups;
     const fontScale = (config.fontScale || 100) / 100;
 
-    // Auto-fit solver: measures actual content height vs A4 viewport and scales smoothly so 100% of doctors fit
+    // Auto-fit solver: measures actual content height vs A4 viewport and scales smoothly so 100% of doctors fit at maximum readable size
     useEffect(() => {
         const vp = viewportRef.current;
         const inner = contentRef.current;
@@ -325,14 +272,14 @@ export const JadwalA4Canvas = ({
             const actualH = inner.scrollHeight;
             if (availH <= 50 || actualH <= 0) return;
 
-            if (actualH > availH + 2) {
-                const needed = Math.max(0.42, (availH / actualH) * fitScale * 0.985);
-                if (Math.abs(needed - fitScale) > 0.01) {
+            if (actualH > availH + 1) {
+                const needed = Math.max(0.45, (availH / actualH) * fitScale * 0.985);
+                if (Math.abs(needed - fitScale) > 0.006) {
                     setFitScale(needed);
                 }
-            } else if (fitScale < 0.99 && actualH < availH * 0.92) {
-                const grown = Math.min(1, (availH / actualH) * fitScale * 0.97);
-                if (grown - fitScale > 0.02) {
+            } else if (fitScale < 1.85 && actualH < availH * 0.965) {
+                const grown = Math.min(1.85, (availH / actualH) * fitScale * 0.985);
+                if (grown - fitScale > 0.01) {
                     setFitScale(grown);
                 }
             }
@@ -353,28 +300,81 @@ export const JadwalA4Canvas = ({
         config.hospitalSubtitle
     ]);
 
-    // Compute balanced 2-column split of specialty groups for 2-col mode
+    // Estimate visual line weight per doctor for super-even left/right column heights
+    const estimateDoctorWeight = (doc) => {
+        let distinctLines = 0;
+        let lastSig = null;
+        days.forEach((d) => {
+            const slots = parseDaySlots(doc.schedule?.[d]);
+            if (slots.length === 0) return;
+            const sig = slots.map((s) => `${s.time}|${s.execLabel}`).join(';;');
+            if (sig !== lastSig) {
+                distinctLines += 1;
+                lastSig = sig;
+            }
+        });
+        const nameLines = (doc.name || '').length > 28 ? 2 : 1;
+        return Math.max(1.2, distinctLines * 0.85, nameLines * 0.95);
+    };
+
+    // Sequential balanced 2-column split: fills Left column top-to-bottom first, then Right column,
+    // so parent specialties & their subspecialties stay directly adjacent in the same column,
+    // then places Jiwa & Gizi Klinik into whichever column has empty space at the bottom!
     const colBuckets = [[], []];
-    if (isTwoCol) {
+    if (isTwoCol && regularGroups.length > 0) {
+        const isBottomFiller = (spec = '') => /jiwa|psikiatri|gizi/i.test(String(spec));
+        const coreGroups = regularGroups.filter((g) => !isBottomFiller(g.specialty));
+        const fillerGroups = regularGroups.filter((g) => isBottomFiller(g.specialty));
+
+        const getGroupWeight = (g) =>
+            0.85 + g.doctors.reduce((acc, doc) => acc + estimateDoctorWeight(doc), 0);
+
         let w0 = 0;
         let w1 = 0;
-        groups.forEach((g) => {
-            const weight = 0.7 + g.doctors.length;
+
+        if (coreGroups.length === 1) {
+            colBuckets[0] = [...coreGroups];
+            w0 = getGroupWeight(coreGroups[0]);
+        } else if (coreGroups.length > 1) {
+            const coreWeights = coreGroups.map(getGroupWeight);
+            const totalCoreWeight = coreWeights.reduce((sum, w) => sum + w, 0);
+            const halfTarget = totalCoreWeight / 2;
+
+            let bestSplitIdx = 1;
+            let bestDiff = Infinity;
+            let running = 0;
+            for (let i = 0; i < coreGroups.length - 1; i++) {
+                running += coreWeights[i];
+                const diff = Math.abs(running - halfTarget);
+                if (diff < bestDiff) {
+                    bestDiff = diff;
+                    bestSplitIdx = i + 1;
+                }
+            }
+
+            colBuckets[0] = coreGroups.slice(0, bestSplitIdx);
+            colBuckets[1] = coreGroups.slice(bestSplitIdx);
+            w0 = coreWeights.slice(0, bestSplitIdx).reduce((s, v) => s + v, 0);
+            w1 = coreWeights.slice(bestSplitIdx).reduce((s, v) => s + v, 0);
+        }
+
+        // Place Jiwa & Gizi Klinik at the bottom of whichever column is shorter (filling the empty space)
+        fillerGroups.forEach((fg) => {
+            const fw = getGroupWeight(fg);
             if (w0 <= w1) {
-                colBuckets[0].push(g);
-                w0 += weight;
+                colBuckets[0].push(fg);
+                w0 += fw;
             } else {
-                colBuckets[1].push(g);
-                w1 += weight;
+                colBuckets[1].push(fg);
+                w1 += fw;
             }
         });
     }
 
-    const baseNamePx = (isTwoCol ? 11.4 : 11.2) * fontScale * fitScale;
-    const baseTimePx = (isTwoCol ? 10.6 : 10.2) * fontScale * fitScale;
-    const baseGroupPx = (isTwoCol ? 10.8 : 10.6) * fontScale * fitScale;
-    const cellPadY = Math.max(1.5, (isTwoCol ? 3.8 : 3.2) * fitScale);
-    const avatarSize = Math.max(15, Math.round((isTwoCol ? 24 : 21) * fitScale));
+    const baseNamePx = (isTwoCol ? 13.8 : 12.8) * fontScale * fitScale;
+    const baseTimePx = (isTwoCol ? 12.8 : 11.8) * fontScale * fitScale;
+    const baseGroupPx = (isTwoCol ? 12.0 : 11.4) * fontScale * fitScale;
+    const cellPadY = Math.max(1.2, (isTwoCol ? 3.0 : 2.5) * fitScale);
 
     return (
         <div
@@ -382,7 +382,7 @@ export const JadwalA4Canvas = ({
             style={{
                 width: `${dims.width}px`,
                 height: `${dims.height}px`,
-                padding: isLandscape ? '22px 30px 18px' : '26px 30px 20px',
+                padding: isLandscape ? '16px 24px 12px' : '18px 24px 14px',
                 backgroundColor: theme.canvasBg,
                 backgroundImage: theme.canvasBgImage,
                 backgroundSize: theme.canvasBgSize,
@@ -401,14 +401,14 @@ export const JadwalA4Canvas = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: '16px',
-                    paddingBottom: isLandscape ? '10px' : '12px',
-                    marginBottom: isLandscape ? '8px' : '10px',
-                    borderBottom: `3px solid ${theme.primary}`,
+                    gap: '14px',
+                    paddingBottom: isLandscape ? '6px' : '8px',
+                    marginBottom: isLandscape ? '6px' : '8px',
+                    borderBottom: `2.5px solid ${theme.primary}`,
                     flexShrink: 0
                 }}
             >
-                <div style={{ display: 'flex', alignItems: 'center', minWidth: '170px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', minWidth: '150px' }}>
                     {!logoHidden && (
                         <img
                             key={config.logoUrl || '/asset/logo/logo.png'}
@@ -418,8 +418,8 @@ export const JadwalA4Canvas = ({
                             onError={() => setLogoHidden(true)}
                             onLoad={() => setLogoHidden(false)}
                             style={{
-                                height: isLandscape ? '44px' : '52px',
-                                maxWidth: '220px',
+                                height: isLandscape ? '38px' : '44px',
+                                maxWidth: '200px',
                                 objectFit: 'contain'
                             }}
                         />
@@ -432,8 +432,8 @@ export const JadwalA4Canvas = ({
                             margin: 0,
                             fontFamily: FONT_HEADING,
                             fontWeight: 800,
-                            fontSize: isLandscape ? '26px' : '30px',
-                            lineHeight: 1.1,
+                            fontSize: isLandscape ? '24px' : '27px',
+                            lineHeight: 1.08,
                             letterSpacing: '0.03em',
                             color: theme.primary,
                             textTransform: 'uppercase'
@@ -501,122 +501,200 @@ export const JadwalA4Canvas = ({
                         ref={contentRef}
                         style={{
                             display: 'flex',
-                            alignItems: 'flex-start',
-                            gap: '12px',
+                            flexDirection: 'column',
+                            gap: `${Math.max(4, Math.round(6 * fitScale))}px`,
                             width: '100%'
                         }}
                     >
-                        {colBuckets.map((bucketGroups, colIdx) => (
+                        {regularGroups.length > 0 && (
                             <div
-                                key={colIdx}
                                 style={{
-                                    flex: '1 1 0',
-                                    minWidth: 0,
                                     display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: `${Math.max(4, Math.round(7 * fitScale))}px`
+                                    alignItems: 'flex-start',
+                                    gap: '12px',
+                                    width: '100%'
                                 }}
                             >
-                                {bucketGroups.map((group) => (
-                                    <table
-                                        key={group.specialty}
+                                {colBuckets.map((bucketGroups, colIdx) => (
+                                    <div
+                                        key={colIdx}
                                         style={{
-                                            width: '100%',
-                                            borderCollapse: 'collapse',
-                                            tableLayout: 'fixed',
-                                            border: `1.2px solid ${theme.primary}`,
-                                            backgroundColor: '#ffffff'
+                                            flex: '1 1 0',
+                                            minWidth: 0,
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: `${Math.max(3, Math.round(5 * fitScale))}px`
                                         }}
                                     >
-                                        <thead>
-                                            <tr style={{ backgroundColor: theme.groupBg }}>
-                                                <th
-                                                    colSpan={2}
-                                                    style={{
-                                                        padding: `${Math.max(2, cellPadY)}px 8px`,
-                                                        fontFamily: FONT_HEADING,
-                                                        fontWeight: 800,
-                                                        fontSize: `${baseGroupPx.toFixed(1)}px`,
-                                                        color: theme.groupText,
-                                                        letterSpacing: '0.03em',
-                                                        textTransform: 'uppercase',
-                                                        textAlign: 'left'
-                                                    }}
-                                                >
-                                                    {group.specialty}
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {group.doctors.map((doc, docIdx) => (
-                                                <tr
-                                                    key={doc.id}
-                                                    style={{
-                                                        backgroundColor:
-                                                            docIdx % 2 === 0 ? theme.rowEven : theme.rowOdd,
-                                                        borderTop: `1px solid ${theme.border}`
-                                                    }}
-                                                >
-                                                    <td
-                                                        style={{
-                                                            width: '46%',
-                                                            padding: `${cellPadY.toFixed(1)}px 7px`,
-                                                            borderRight: `1px solid ${theme.border}`,
-                                                            verticalAlign: 'middle',
-                                                            textAlign: 'left'
-                                                        }}
-                                                    >
-                                                        <div
+                                        {bucketGroups.map((group) => (
+                                            <table
+                                                key={group.specialty}
+                                                style={{
+                                                    width: '100%',
+                                                    borderCollapse: 'collapse',
+                                                    tableLayout: 'fixed',
+                                                    border: `1.2px solid ${theme.primary}`,
+                                                    backgroundColor: '#ffffff'
+                                                }}
+                                            >
+                                                <thead>
+                                                    <tr style={{ backgroundColor: theme.groupBg }}>
+                                                        <th
+                                                            colSpan={2}
                                                             style={{
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                gap: '6px',
-                                                                minWidth: 0
+                                                                padding: `${Math.max(2, cellPadY)}px 8px`,
+                                                                fontFamily: FONT_HEADING,
+                                                                fontWeight: 800,
+                                                                fontSize: `${baseGroupPx.toFixed(1)}px`,
+                                                                color: theme.groupText,
+                                                                letterSpacing: '0.03em',
+                                                                textTransform: 'uppercase',
+                                                                textAlign: 'left'
                                                             }}
                                                         >
-                                                            {config.showPhotos && (
-                                                                <MiniAvatar
-                                                                    src={doc.image_url}
-                                                                    name={doc.name}
-                                                                    size={avatarSize}
-                                                                    borderColor={theme.primary}
-                                                                />
-                                                            )}
-                                                            <span
+                                                            {group.specialty}
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {group.doctors.map((doc, docIdx) => (
+                                                        <tr
+                                                            key={doc.id}
+                                                            style={{
+                                                                backgroundColor:
+                                                                    docIdx % 2 === 0 ? theme.rowEven : theme.rowOdd,
+                                                                borderTop: `1px solid ${theme.border}`
+                                                            }}
+                                                        >
+                                                            <td
                                                                 style={{
-                                                                    fontFamily: FONT_HEADING,
-                                                                    fontWeight: 700,
-                                                                    fontSize: `${baseNamePx.toFixed(1)}px`,
-                                                                    color: theme.textMain,
-                                                                    lineHeight: 1.18,
-                                                                    wordBreak: 'break-word'
+                                                                    width: '45%',
+                                                                    padding: `${cellPadY.toFixed(1)}px 7px`,
+                                                                    borderRight: `1px solid ${theme.border}`,
+                                                                    verticalAlign: 'middle',
+                                                                    textAlign: 'left'
                                                                 }}
                                                             >
-                                                                {doc.name}
-                                                            </span>
-                                                        </div>
-                                                    </td>
-                                                    <td
-                                                        style={{
-                                                            width: '54%',
-                                                            padding: `${cellPadY.toFixed(1)}px 7px`,
-                                                            verticalAlign: 'middle',
-                                                            textAlign: 'left'
-                                                        }}
-                                                    >
-                                                        {renderCompactWeeklySchedule(
-                                                            doc.schedule,
-                                                            days,
-                                                            baseTimePx,
-                                                            theme
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
+                                                                    <span
+                                                                        style={{
+                                                                            fontFamily: FONT_HEADING,
+                                                                            fontWeight: 700,
+                                                                            fontSize: `${baseNamePx.toFixed(1)}px`,
+                                                                            color: theme.textMain,
+                                                                            lineHeight: 1.16,
+                                                                            wordBreak: 'break-word'
+                                                                        }}
+                                                                    >
+                                                                        {doc.name}
+                                                                    </span>
+                                                            </td>
+                                                            <td
+                                                                style={{
+                                                                    width: '55%',
+                                                                    padding: `${cellPadY.toFixed(1)}px 7px`,
+                                                                    verticalAlign: 'middle',
+                                                                    textAlign: 'left'
+                                                                }}
+                                                            >
+                                                                {renderCompactWeeklySchedule(
+                                                                    doc.schedule,
+                                                                    days,
+                                                                    baseTimePx,
+                                                                    theme
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        ))}
+                                    </div>
                                 ))}
                             </div>
+                        )}
+
+                        {/* Full-width Bottom Table for Dokter Umum & Medical Check Up */}
+                        {generalMcuGroups.map((group) => (
+                            <table
+                                key={group.specialty}
+                                style={{
+                                    width: '100%',
+                                    borderCollapse: 'collapse',
+                                    tableLayout: 'fixed',
+                                    border: `1.2px solid ${theme.primary}`,
+                                    backgroundColor: '#ffffff'
+                                }}
+                            >
+                                <thead>
+                                    <tr style={{ backgroundColor: theme.groupBg }}>
+                                        <th
+                                            colSpan={2}
+                                            style={{
+                                                padding: `${Math.max(2, cellPadY)}px 8px`,
+                                                fontFamily: FONT_HEADING,
+                                                fontWeight: 800,
+                                                fontSize: `${baseGroupPx.toFixed(1)}px`,
+                                                color: theme.groupText,
+                                                letterSpacing: '0.03em',
+                                                textTransform: 'uppercase',
+                                                textAlign: 'left'
+                                            }}
+                                        >
+                                            {group.specialty}
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {group.doctors.map((doc, docIdx) => (
+                                        <tr
+                                            key={doc.id}
+                                            style={{
+                                                backgroundColor:
+                                                    docIdx % 2 === 0 ? theme.rowEven : theme.rowOdd,
+                                                borderTop: `1px solid ${theme.border}`
+                                            }}
+                                        >
+                                            <td
+                                                style={{
+                                                    width: '38%',
+                                                    padding: `${cellPadY.toFixed(1)}px 8px`,
+                                                    borderRight: `1px solid ${theme.border}`,
+                                                    verticalAlign: 'middle',
+                                                    textAlign: 'left'
+                                                }}
+                                            >
+                                                    <span
+                                                        style={{
+                                                            fontFamily: FONT_HEADING,
+                                                            fontWeight: 700,
+                                                            fontSize: `${baseNamePx.toFixed(1)}px`,
+                                                            color: theme.textMain,
+                                                            lineHeight: 1.16,
+                                                            wordBreak: 'break-word'
+                                                        }}
+                                                    >
+                                                        {doc.name}
+                                                    </span>
+                                            </td>
+                                            <td
+                                                style={{
+                                                    width: '62%',
+                                                    padding: `${cellPadY.toFixed(1)}px 8px`,
+                                                    verticalAlign: 'middle',
+                                                    textAlign: 'left'
+                                                }}
+                                            >
+                                                {renderCompactWeeklySchedule(
+                                                    doc.schedule,
+                                                    days,
+                                                    baseTimePx,
+                                                    theme
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         ))}
                     </div>
                 ) : (
@@ -709,22 +787,6 @@ export const JadwalA4Canvas = ({
                                                         textAlign: 'left'
                                                     }}
                                                 >
-                                                    <div
-                                                        style={{
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            gap: '6px',
-                                                            minWidth: 0
-                                                        }}
-                                                    >
-                                                        {config.showPhotos && (
-                                                            <MiniAvatar
-                                                                src={doc.image_url}
-                                                                name={doc.name}
-                                                                size={avatarSize}
-                                                                borderColor={theme.primary}
-                                                            />
-                                                        )}
                                                         <span
                                                             style={{
                                                                 fontFamily: FONT_HEADING,
@@ -737,7 +799,6 @@ export const JadwalA4Canvas = ({
                                                         >
                                                             {doc.name}
                                                         </span>
-                                                    </div>
                                                 </td>
                                                 {days.map((day, dIdx) => (
                                                     <td
@@ -772,11 +833,11 @@ export const JadwalA4Canvas = ({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'flex-start',
-                    marginTop: '8px',
-                    padding: '5px 10px',
-                    borderRadius: '6px',
+                    marginTop: '5px',
+                    padding: '3px 9px',
+                    borderRadius: '5px',
                     backgroundColor: theme.accentBg,
-                    fontSize: '11px',
+                    fontSize: '10.5px',
                     color: theme.accentText
                 }}
             >
@@ -786,7 +847,7 @@ export const JadwalA4Canvas = ({
             </div>
 
             {/* Footer Banner */}
-            <div style={{ flexShrink: 0, marginTop: '6px' }}>
+            <div style={{ flexShrink: 0, marginTop: '4px' }}>
                 <img
                     src="/asset/logo/footer-a4.png"
                     alt="RSU Siloam Ambon Footer"
@@ -794,7 +855,7 @@ export const JadwalA4Canvas = ({
                     style={{
                         width: '100%',
                         height: 'auto',
-                        maxHeight: isLandscape ? '64px' : '78px',
+                        maxHeight: isLandscape ? '52px' : '62px',
                         display: 'block',
                         objectFit: 'contain'
                     }}

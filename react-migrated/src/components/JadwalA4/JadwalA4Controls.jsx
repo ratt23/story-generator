@@ -180,17 +180,6 @@ export const JadwalA4Controls = ({
                                     Tampilkan kolom hari Minggu
                                 </span>
                             </label>
-                            <label className="flex items-center gap-2 cursor-pointer select-none">
-                                <input
-                                    type="checkbox"
-                                    checked={Boolean(config.showPhotos)}
-                                    onChange={(e) => onUpdateConfig({ showPhotos: e.target.checked })}
-                                    className="h-3.5 w-3.5 rounded border-slate-300 text-[#1e3a8a]"
-                                />
-                                <span className="text-xs font-medium text-slate-700">
-                                    Tampilkan foto mini dokter
-                                </span>
-                            </label>
                         </div>
                     </section>
 

@@ -3,8 +3,8 @@ import { toPng } from 'html-to-image';
 import html2canvas from 'html2canvas';
 import { SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useScheduleDoctors, SCHEDULE_DAYS } from '../../hooks/useScheduleDoctors';
-import { splitDoctorsIntoSlides, isGeneralOrMcuSpecialty } from '../StoryJadwal/storyJadwalConfig';
-import { A4_DIMENSIONS } from './jadwalA4Config';
+import { splitDoctorsIntoSlides } from '../StoryJadwal/storyJadwalConfig';
+import { A4_DIMENSIONS, getA4SpecialtyPriority } from './jadwalA4Config';
 import { JadwalA4Canvas } from './JadwalA4Canvas';
 import { JadwalA4Controls } from './JadwalA4Controls';
 import { ZoomControls } from '../Preview/ZoomControls';
@@ -26,7 +26,6 @@ export const JadwalA4Page = () => {
         layoutMode: '2-col', // '2-col' (2 kolom berdampingan) | '1-col' (1 tabel matriks penuh)
         pageCount: 1, // 1 | 2 | 3
         includeSunday: false,
-        showPhotos: true,
         headerTitle: 'JADWAL PRAKTEK DOKTER',
         hospitalSubtitle: '',
         periodSubtitle: '',
@@ -36,14 +35,13 @@ export const JadwalA4Page = () => {
         theme: 'siloam-dots'
     });
 
-    // All doctors that have at least one schedule across Senin-Minggu, sorted by specialty then name (Dokter Umum/MCU at bottom)
+    // All doctors that have at least one schedule across Senin-Minggu, sorted by clinical priority (with subspecialties grouped next to parent specialty, Dokter Umum/MCU last)
     const allScheduledDoctors = useMemo(() => {
         return doctors
             .filter((doc) => SCHEDULE_DAYS.some((d) => Boolean(doc.schedule?.[d])))
             .sort((a, b) => {
-                const aGeneral = isGeneralOrMcuSpecialty(a.specialty) ? 1 : 0;
-                const bGeneral = isGeneralOrMcuSpecialty(b.specialty) ? 1 : 0;
-                if (aGeneral !== bGeneral) return aGeneral - bGeneral;
+                const pDiff = getA4SpecialtyPriority(a.specialty) - getA4SpecialtyPriority(b.specialty);
+                if (pDiff !== 0) return pDiff;
                 const specCmp = (a.specialty || '').localeCompare(b.specialty || '', 'id', { sensitivity: 'base' });
                 if (specCmp !== 0) return specCmp;
                 return (a.name || '').localeCompare(b.name || '', 'id', { sensitivity: 'base' });
