@@ -245,7 +245,10 @@ export const JadwalA4Canvas = ({
     const [logoHidden, setLogoHidden] = useState(false);
     const viewportRef = useRef(null);
     const contentRef = useRef(null);
+    const col0Ref = useRef(null);
+    const col1Ref = useRef(null);
     const [fitScale, setFitScale] = useState(1);
+    const [fillerSideOverrides, setFillerSideOverrides] = useState({});
 
     const dims = A4_DIMENSIONS[config.orientation] || A4_DIMENSIONS.portrait;
     const isLandscape = config.orientation === 'landscape';
@@ -358,18 +361,54 @@ export const JadwalA4Canvas = ({
             w1 = coreWeights.slice(bestSplitIdx).reduce((s, v) => s + v, 0);
         }
 
-        // Place Jiwa & Gizi Klinik at the bottom of whichever column is shorter (filling the empty space)
+        // Place Jiwa & Gizi Klinik at the bottom of whichever column is shorter (with real-DOM override if imbalanced)
         fillerGroups.forEach((fg) => {
             const fw = getGroupWeight(fg);
-            if (w0 <= w1) {
-                colBuckets[0].push(fg);
+            const overrideCol = fillerSideOverrides[fg.specialty];
+            const targetCol =
+                overrideCol === 0 || overrideCol === 1
+                    ? overrideCol
+                    : w0 <= w1
+                        ? 0
+                        : 1;
+            colBuckets[targetCol].push(fg);
+            if (targetCol === 0) {
                 w0 += fw;
             } else {
-                colBuckets[1].push(fg);
                 w1 += fw;
             }
         });
     }
+
+    // Real-DOM column balance check: if Gizi Klinik / Jiwa ended up in the taller column, move it to the empty space in the shorter column
+    useEffect(() => {
+        if (!isTwoCol) return;
+        const c0 = col0Ref.current;
+        const c1 = col1Ref.current;
+        if (!c0 || !c1) return;
+
+        const frameId = requestAnimationFrame(() => {
+            const h0 = c0.scrollHeight;
+            const h1 = c1.scrollHeight;
+            const diff = h0 - h1;
+            if (Math.abs(diff) < 50) return;
+
+            const tallerCol = diff > 0 ? 0 : 1;
+            const shorterCol = tallerCol === 0 ? 1 : 0;
+            const lastInTaller = colBuckets[tallerCol][colBuckets[tallerCol].length - 1];
+            if (!lastInTaller || !/jiwa|psikiatri|gizi/i.test(String(lastInTaller.specialty))) return;
+
+            // Only move if not already flipped to avoid oscillation
+            if (fillerSideOverrides[lastInTaller.specialty] !== shorterCol) {
+                setFillerSideOverrides((prev) => ({
+                    ...prev,
+                    [lastInTaller.specialty]: shorterCol
+                }));
+            }
+        });
+
+        return () => cancelAnimationFrame(frameId);
+    });
 
     const baseNamePx = (isTwoCol ? 13.8 : 12.8) * fontScale * fitScale;
     const baseTimePx = (isTwoCol ? 12.8 : 11.8) * fontScale * fitScale;
@@ -518,6 +557,7 @@ export const JadwalA4Canvas = ({
                                 {colBuckets.map((bucketGroups, colIdx) => (
                                     <div
                                         key={colIdx}
+                                        ref={colIdx === 0 ? col0Ref : col1Ref}
                                         style={{
                                             flex: '1 1 0',
                                             minWidth: 0,
@@ -614,11 +654,12 @@ export const JadwalA4Canvas = ({
                         )}
 
                         {/* Full-width Bottom Table for Dokter Umum & Medical Check Up */}
-                        {generalMcuGroups.map((group) => (
+                        {generalMcuGroups.map((group, gIdx) => (
                             <table
                                 key={group.specialty}
                                 style={{
                                     width: '100%',
+                                    marginTop: gIdx === 0 ? '10px' : '0px',
                                     borderCollapse: 'collapse',
                                     tableLayout: 'fixed',
                                     border: `1.2px solid ${theme.primary}`,
