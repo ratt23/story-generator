@@ -577,8 +577,11 @@ export const StoryJadwalCanvas = ({
     onSelectElement
 }) => {
     const [logoHidden, setLogoHidden] = useState(false);
+    const [autoTableScale, setAutoTableScale] = useState(1);
     const canvasRef = useRef(null);
     const headerRef = useRef(null);
+    const tableViewportRef = useRef(null);
+    const tableInnerRef = useRef(null);
     const gridRef = useRef(null);
     const lowerBoundRef = useRef(null);
 
@@ -591,13 +594,70 @@ export const StoryJadwalCanvas = ({
         config.columnMode === 'auto' || !config.columnMode
             ? getGridColumns(count, config.format)
             : Number(config.columnMode);
-    const metrics = getDensityMetrics(count, config.format, cols);
+    const rawMetrics = getDensityMetrics(count, config.format, cols);
+    const manualTableScale = (config.tableScale || 100) / 100;
+    const effectiveTableScale = manualTableScale * autoTableScale;
+    const metrics = {
+        cardPadX: Math.max(8, Math.round(rawMetrics.cardPadX * effectiveTableScale)),
+        cardPadY: Math.max(5, Math.round(rawMetrics.cardPadY * effectiveTableScale)),
+        avatarSize: Math.max(32, Math.round(rawMetrics.avatarSize * effectiveTableScale)),
+        namePx: Math.max(11, rawMetrics.namePx * effectiveTableScale),
+        specPx: Math.max(9.5, rawMetrics.specPx * effectiveTableScale),
+        timePx: Math.max(10, rawMetrics.timePx * effectiveTableScale),
+        gap: Math.max(6, Math.round(rawMetrics.gap * effectiveTableScale)),
+        radius: Math.max(10, Math.round(rawMetrics.radius * Math.min(1.1, effectiveTableScale)))
+    };
     const fontScale = (config.fontScale || 100) / 100;
     const specialtyFontScale = (config.specialtyFontScale || 100) / 100;
     const timeFontScale = (config.timeFontScale || 100) / 100;
     const headerFontScale = (config.headerFontScale || 100) / 100;
     const headerOffsetY = Number(config.headerOffsetY) || 0;
     const tableOffsetY = Number(config.tableOffsetY) || 0;
+
+    // Auto-scale table down whenever combined tables (specialists + Dokter Umum & MCU) exceed available height above footer
+    useEffect(() => {
+        const vp = tableViewportRef.current;
+        const inner = tableInnerRef.current;
+        if (!vp || !inner) return;
+
+        const frameId = requestAnimationFrame(() => {
+            const availH = vp.clientHeight;
+            const actualH = inner.scrollHeight;
+            if (availH <= 80 || actualH <= 0) return;
+
+            if (actualH > availH + 2) {
+                const needed = Math.max(0.55, (availH / actualH) * autoTableScale * 0.985);
+                if (Math.abs(needed - autoTableScale) > 0.01) {
+                    setAutoTableScale(needed);
+                }
+            } else if (autoTableScale < 0.99 && actualH < availH * 0.92) {
+                const grown = Math.min(1, (availH / actualH) * autoTableScale * 0.97);
+                if (grown - autoTableScale > 0.02) {
+                    setAutoTableScale(grown);
+                }
+            }
+        });
+
+        return () => cancelAnimationFrame(frameId);
+    }, [
+        autoTableScale,
+        doctors,
+        pinnedBottomDoctors,
+        cols,
+        targetHeight,
+        manualTableScale,
+        fontScale,
+        specialtyFontScale,
+        timeFontScale,
+        headerFontScale,
+        headerOffsetY,
+        tableOffsetY,
+        config.hospitalSubtitle,
+        config.dateSubtitle,
+        config.customMessage,
+        config.photoStyle,
+        selectedDay
+    ]);
 
     // Detect if the doctor grid touches/overlaps the header or lower bound (custom message / footer)
     useEffect(() => {
@@ -820,20 +880,33 @@ export const StoryJadwalCanvas = ({
                 </div>
             </div>
 
-            {/* Adaptive Grouped-by-Specialty Tables */}
+            {/* Adaptive Grouped-by-Specialty Tables + Non-Overlapping Dokter Umum & MCU */}
             <div
+                ref={tableViewportRef}
                 style={{
                     flex: '1 1 auto',
                     minHeight: 0,
                     display: 'flex',
                     flexDirection: 'column',
-                    justifyContent: count <= 6 ? 'center' : 'flex-start',
-                    overflow: 'visible',
-                    transform: `translateY(${tableOffsetY}px)`,
+                    overflow: 'hidden',
                     position: 'relative',
                     zIndex: 1
                 }}
             >
+                <div
+                    ref={tableInnerRef}
+                    style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        flex: '1 0 auto',
+                        justifyContent:
+                            count <= 6 && bottomWideGroups.length === 0 ? 'center' : 'flex-start',
+                        paddingTop: `${Math.max(0, tableOffsetY)}px`,
+                        marginTop: `${Math.min(0, tableOffsetY)}px`,
+                        boxSizing: 'border-box',
+                        width: '100%'
+                    }}
+                >
                 {totalVisibleDoctors === 0 ? (
                     <div
                         style={{
@@ -1040,18 +1113,17 @@ export const StoryJadwalCanvas = ({
                         </div>
                     );
                 })()}
-            </div>
 
-            {/* Lower Bound Wrapper (Pinned Dokter Umum & MCU + Custom Message + Footer) */}
-            <div ref={lowerBoundRef} style={{ flexShrink: 0, position: 'relative', zIndex: 2 }}>
-                {/* Full-width Bottom Tables for Dokter Umum & Medical Check Up pinned right above Footer */}
+                {/* Full-width Bottom Tables for Dokter Umum & Medical Check Up (normal flow + marginTop:auto so it NEVER overlaps cards above) */}
                 {bottomWideGroups.length > 0 && (
                     <div
                         style={{
                             display: 'flex',
                             flexDirection: 'column',
                             gap: `${metrics.gap}px`,
-                            marginTop: isSquare ? '10px' : '14px'
+                            marginTop: 'auto',
+                            paddingTop: `${Math.max(16, metrics.gap)}px`,
+                            flexShrink: 0
                         }}
                     >
                         {bottomWideGroups.map((group) => {
@@ -1205,6 +1277,11 @@ export const StoryJadwalCanvas = ({
                         })}
                     </div>
                 )}
+                </div>
+            </div>
+
+            {/* Lower Bound Wrapper (Custom Message + Footer) */}
+            <div ref={lowerBoundRef} style={{ flexShrink: 0, position: 'relative', zIndex: 2 }}>
                 {/* Optional Custom Message */}
                 {config.customMessage && (
                     <div

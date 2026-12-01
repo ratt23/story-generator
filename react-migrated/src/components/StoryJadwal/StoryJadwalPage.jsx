@@ -48,6 +48,7 @@ export const StoryJadwalPage = () => {
         timeFontScale: 160, // 70 - 180 (Jam Dokter)
         headerOffsetY: 56, // -120 to 200 px
         tableOffsetY: 98, // -150 to 250 px
+        tableScale: 100, // 60 - 120 %
         customMessage: '',
         logoUrl: '',
         theme: 'white-dots'

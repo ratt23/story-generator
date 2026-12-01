@@ -635,6 +635,42 @@ export const StoryJadwalControls = ({
                             </div>
                         </div>
 
+                        {/* Slider Skala Tabel (60% - 120%) */}
+                        <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                                <label htmlFor="table-scale-slider" className="text-xs font-semibold text-slate-700">
+                                    Skala Tabel Dokter
+                                </label>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-bold text-[#1e3a8a]">{config.tableScale}%</span>
+                                    {config.tableScale !== 100 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onUpdateConfig({ tableScale: 100 })}
+                                            className="text-[10px] text-slate-500 hover:text-[#1e3a8a] underline"
+                                        >
+                                            Reset
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                            <input
+                                id="table-scale-slider"
+                                type="range"
+                                min={60}
+                                max={120}
+                                step={2}
+                                value={config.tableScale}
+                                onChange={(e) => onUpdateConfig({ tableScale: Number(e.target.value) })}
+                                className="w-full accent-[#1e3a8a]"
+                            />
+                            <div className="flex justify-between text-[10px] text-slate-400">
+                                <span>60%</span>
+                                <span>100%</span>
+                                <span>120%</span>
+                            </div>
+                        </div>
+
                         {/* Slider Posisi Tabel / Daftar Dokter */}
                         <div className="space-y-1">
                             <div className="flex items-center justify-between">

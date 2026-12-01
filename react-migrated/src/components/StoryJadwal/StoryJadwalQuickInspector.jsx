@@ -344,6 +344,33 @@ export const StoryJadwalQuickInspector = ({
 
                         <div className="space-y-1">
                             <div className="flex items-center justify-between">
+                                <label className="text-[11px] font-semibold text-slate-600">Skala Tabel</label>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-[11px] font-bold text-[#1e3a8a]">{config.tableScale}%</span>
+                                    {config.tableScale !== 100 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onUpdateConfig({ tableScale: 100 })}
+                                            className="text-[10px] text-slate-500 hover:text-[#1e3a8a] underline"
+                                        >
+                                            Reset
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                            <input
+                                type="range"
+                                min={60}
+                                max={120}
+                                step={2}
+                                value={config.tableScale}
+                                onChange={(e) => onUpdateConfig({ tableScale: Number(e.target.value) })}
+                                className="w-full accent-[#1e3a8a]"
+                            />
+                        </div>
+
+                        <div className="space-y-1">
+                            <div className="flex items-center justify-between">
                                 <label className="text-[11px] font-semibold text-slate-600">Posisi Tabel (Y)</label>
                                 <div className="flex items-center gap-1.5">
                                     <span className="text-[11px] font-bold text-[#1e3a8a]">{config.tableOffsetY}px</span>
