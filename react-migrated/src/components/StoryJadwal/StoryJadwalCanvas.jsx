@@ -1313,15 +1313,15 @@ export const StoryJadwalCanvas = ({
                         justifyContent: 'center',
                         marginTop: isSquare ? '12px' : '18px',
                         padding:
-                            config.theme === 'solid-white' || config.theme === 'white-dots'
+                            config.theme === 'solid-white' || String(config.theme).startsWith('white-dots')
                                 ? '4px 0 0'
                                 : '8px 14px',
                         borderRadius:
-                            config.theme === 'solid-white' || config.theme === 'white-dots'
+                            config.theme === 'solid-white' || String(config.theme).startsWith('white-dots')
                                 ? '0px'
                                 : '14px',
                         backgroundColor:
-                            config.theme === 'solid-white' || config.theme === 'white-dots'
+                            config.theme === 'solid-white' || String(config.theme).startsWith('white-dots')
                                 ? 'transparent'
                                 : 'rgba(255, 255, 255, 0.94)'
                     }}

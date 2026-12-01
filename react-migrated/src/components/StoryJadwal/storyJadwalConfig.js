@@ -146,6 +146,41 @@ export const STORY_JADWAL_THEMES = [
         avatarBg: '#0B3E75',
         avatarText: '#FDE68A',
         footerColor: '#0B3E75'
+    },
+    {
+        id: 'white-dots-white-header',
+        label: 'Putih Dots (Judul Putih)',
+        preview: 'radial-gradient(circle, #94a3b8 1.5px, #ffffff 1.5px)',
+        canvasStyle: {
+            backgroundColor: '#ffffff',
+            backgroundImage: 'radial-gradient(circle, #cbd5e1 1.5px, transparent 1.5px)',
+            backgroundSize: '24px 24px',
+            color: '#0B3E75'
+        },
+        cardStyle: {
+            background: 'linear-gradient(180deg, #125293 0%, #0B3E75 100%)',
+            border: '1px solid rgba(11, 62, 117, 0.9)',
+            color: '#ffffff',
+            boxShadow: '0 8px 22px rgba(11, 62, 117, 0.18)'
+        },
+        groupHeaderBg: 'rgba(255, 255, 255, 0.15)',
+        groupHeaderColor: '#ffffff',
+        rowDivider: 'rgba(255, 255, 255, 0.18)',
+        nameColor: '#ffffff',
+        subtitleColor: '#334155',
+        specColor: '#ffffff',
+        timeBg: 'rgba(255, 255, 255, 0.15)',
+        timeBorder: '1px solid rgba(255, 255, 255, 0.24)',
+        timeColor: '#F8FAFC',
+        execTimeBg: '#FEF3C7',
+        execTimeBorder: '1px solid #FDE68A',
+        execTimeColor: '#0B3E75',
+        badgeBg: '#0F4985',
+        badgeColor: '#ffffff',
+        avatarBorder: '#ffffff',
+        avatarBg: '#0B3E75',
+        avatarText: '#ffffff',
+        footerColor: '#0B3E75'
     }
 ];
 
