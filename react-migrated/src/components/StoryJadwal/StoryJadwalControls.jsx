@@ -524,7 +524,7 @@ export const StoryJadwalControls = ({
                             </div>
                         </div>
 
-                        {/* Slider Ukuran Font Nama Dokter (70% - 150%) */}
+                        {/* Slider Ukuran Font Nama Dokter (70% - 220%) */}
                         <div className="space-y-1">
                             <div className="flex items-center justify-between">
                                 <label htmlFor="font-scale-slider" className="text-xs font-semibold text-slate-700">
@@ -536,7 +536,7 @@ export const StoryJadwalControls = ({
                                 id="font-scale-slider"
                                 type="range"
                                 min={70}
-                                max={150}
+                                max={220}
                                 step={5}
                                 value={config.fontScale}
                                 onChange={(e) => onUpdateConfig({ fontScale: Number(e.target.value) })}
@@ -544,12 +544,12 @@ export const StoryJadwalControls = ({
                             />
                             <div className="flex justify-between text-[10px] text-slate-400">
                                 <span>70%</span>
-                                <span>100%</span>
-                                <span>150%</span>
+                                <span>140%</span>
+                                <span>220%</span>
                             </div>
                         </div>
 
-                        {/* Slider Ukuran Font Spesialisasi Dokter (70% - 150%) */}
+                        {/* Slider Ukuran Font Spesialisasi Dokter (70% - 220%) */}
                         <div className="space-y-1">
                             <div className="flex items-center justify-between">
                                 <label htmlFor="specialty-font-scale-slider" className="text-xs font-semibold text-slate-700">
@@ -561,7 +561,7 @@ export const StoryJadwalControls = ({
                                 id="specialty-font-scale-slider"
                                 type="range"
                                 min={70}
-                                max={150}
+                                max={220}
                                 step={5}
                                 value={config.specialtyFontScale}
                                 onChange={(e) => onUpdateConfig({ specialtyFontScale: Number(e.target.value) })}
@@ -569,12 +569,12 @@ export const StoryJadwalControls = ({
                             />
                             <div className="flex justify-between text-[10px] text-slate-400">
                                 <span>70%</span>
-                                <span>100%</span>
-                                <span>150%</span>
+                                <span>140%</span>
+                                <span>220%</span>
                             </div>
                         </div>
 
-                        {/* Slider Ukuran Font Jam Dokter (70% - 180%) */}
+                        {/* Slider Ukuran Font Jam Dokter (70% - 220%) */}
                         <div className="space-y-1">
                             <div className="flex items-center justify-between">
                                 <label htmlFor="time-font-scale-slider" className="text-xs font-semibold text-slate-700">
@@ -586,7 +586,7 @@ export const StoryJadwalControls = ({
                                 id="time-font-scale-slider"
                                 type="range"
                                 min={70}
-                                max={180}
+                                max={220}
                                 step={5}
                                 value={config.timeFontScale}
                                 onChange={(e) => onUpdateConfig({ timeFontScale: Number(e.target.value) })}
@@ -594,8 +594,8 @@ export const StoryJadwalControls = ({
                             />
                             <div className="flex justify-between text-[10px] text-slate-400">
                                 <span>70%</span>
-                                <span>100%</span>
-                                <span>180%</span>
+                                <span>140%</span>
+                                <span>220%</span>
                             </div>
                         </div>
 
@@ -658,7 +658,7 @@ export const StoryJadwalControls = ({
                                 id="table-scale-slider"
                                 type="range"
                                 min={60}
-                                max={120}
+                                max={150}
                                 step={2}
                                 value={config.tableScale}
                                 onChange={(e) => onUpdateConfig({ tableScale: Number(e.target.value) })}
@@ -667,7 +667,7 @@ export const StoryJadwalControls = ({
                             <div className="flex justify-between text-[10px] text-slate-400">
                                 <span>60%</span>
                                 <span>100%</span>
-                                <span>120%</span>
+                                <span>150%</span>
                             </div>
                         </div>
 

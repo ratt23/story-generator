@@ -302,7 +302,7 @@ export const StoryJadwalQuickInspector = ({
                             <input
                                 type="range"
                                 min={70}
-                                max={150}
+                                max={220}
                                 step={5}
                                 value={config.fontScale}
                                 onChange={(e) => onUpdateConfig({ fontScale: Number(e.target.value) })}
@@ -318,7 +318,7 @@ export const StoryJadwalQuickInspector = ({
                             <input
                                 type="range"
                                 min={70}
-                                max={150}
+                                max={220}
                                 step={5}
                                 value={config.specialtyFontScale}
                                 onChange={(e) => onUpdateConfig({ specialtyFontScale: Number(e.target.value) })}
@@ -334,7 +334,7 @@ export const StoryJadwalQuickInspector = ({
                             <input
                                 type="range"
                                 min={70}
-                                max={180}
+                                max={220}
                                 step={5}
                                 value={config.timeFontScale}
                                 onChange={(e) => onUpdateConfig({ timeFontScale: Number(e.target.value) })}
@@ -361,7 +361,7 @@ export const StoryJadwalQuickInspector = ({
                             <input
                                 type="range"
                                 min={60}
-                                max={120}
+                                max={150}
                                 step={2}
                                 value={config.tableScale}
                                 onChange={(e) => onUpdateConfig({ tableScale: Number(e.target.value) })}

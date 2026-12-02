@@ -167,6 +167,7 @@ export const StoryJadwalPage = () => {
         config.headerFontScale,
         config.headerOffsetY,
         config.tableOffsetY,
+        config.tableScale,
         config.photoStyle,
         config.hospitalSubtitle,
         config.dateSubtitle,
@@ -605,6 +606,11 @@ export const StoryJadwalPage = () => {
                                 pinnedBottomDoctors={currentSlidePinnedBottomDoctors}
                                 selectedDay={selectedDay}
                                 config={config}
+                                canAutoAddSlide={
+                                    Boolean(config.autoSplitOverflow) &&
+                                    effectiveSlideCount < maxAllowedSlides &&
+                                    currentSlideDoctors.length > 1
+                                }
                                 onOverflowDetected={handleOverflowDetected}
                                 selectedElement={selectedElement}
                                 onSelectElement={handleCanvasElementSelect}

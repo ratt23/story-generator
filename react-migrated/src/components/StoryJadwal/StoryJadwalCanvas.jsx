@@ -60,21 +60,26 @@ function renderScheduleSlotText(slot) {
 
 function AutoFitTimePill({ slot, baseFontPx, isExecSlot, isCompact, theme }) {
     const pillRef = useRef(null);
+    const textRef = useRef(null);
     const [fittedPx, setFittedPx] = useState(baseFontPx);
 
     useLayoutEffect(() => {
         const el = pillRef.current;
-        if (!el) return;
+        const textEl = textRef.current;
+        if (!el || !textEl) return;
         const parent = el.parentElement;
         if (!parent) return;
 
-        // Reset to target font size first, then shrink smoothly if wider than available container width
+        // Measure true unwrapped text width at target baseFontPx
         el.style.fontSize = `${baseFontPx.toFixed(1)}px`;
         const maxWidth = parent.clientWidth;
-        const actualWidth = el.scrollWidth;
+        const padX = Math.max(8, Math.round(baseFontPx * (isCompact ? 0.42 : 0.52)));
+        // Use unscaled scrollWidth so measurements match parent.clientWidth regardless of preview zoom scale
+        const textWidth = textEl.scrollWidth;
+        const availableTextWidth = maxWidth - padX * 2 - 4;
 
-        if (maxWidth > 20 && actualWidth > maxWidth) {
-            const ratio = (maxWidth - 2) / actualWidth;
+        if (availableTextWidth > 20 && textWidth > availableTextWidth) {
+            const ratio = availableTextWidth / textWidth;
             const nextPx = Math.max(10, baseFontPx * ratio);
             el.style.fontSize = `${nextPx.toFixed(1)}px`;
             setFittedPx(nextPx);
@@ -82,6 +87,10 @@ function AutoFitTimePill({ slot, baseFontPx, isExecSlot, isCompact, theme }) {
             setFittedPx(baseFontPx);
         }
     }, [slot, baseFontPx, isCompact, isExecSlot]);
+
+    const padY = Math.max(4, Math.round(fittedPx * (isCompact ? 0.24 : 0.28)));
+    const padX = Math.max(8, Math.round(fittedPx * (isCompact ? 0.42 : 0.52)));
+    const radius = Math.max(7, Math.round(fittedPx * 0.42));
 
     return (
         <div
@@ -92,10 +101,8 @@ function AutoFitTimePill({ slot, baseFontPx, isExecSlot, isCompact, theme }) {
                 justifyContent: 'center',
                 maxWidth: '100%',
                 boxSizing: 'border-box',
-                padding: isExecSlot
-                    ? `${isCompact ? 4 : 5}px ${isCompact ? 8 : 10}px`
-                    : `${isCompact ? 5 : 6}px ${isCompact ? 10 : 12}px`,
-                borderRadius: '8px',
+                padding: `${padY}px ${padX}px`,
+                borderRadius: `${radius}px`,
                 backgroundColor: isExecSlot
                     ? theme.execTimeBg || '#FEF3C7'
                     : theme.timeBg,
@@ -110,10 +117,13 @@ function AutoFitTimePill({ slot, baseFontPx, isExecSlot, isCompact, theme }) {
                 fontSize: `${fittedPx.toFixed(1)}px`,
                 letterSpacing: isExecSlot ? '0px' : '0.015em',
                 lineHeight: 1.15,
-                whiteSpace: 'nowrap'
+                whiteSpace: 'nowrap',
+                overflow: 'hidden'
             }}
         >
-            {renderScheduleSlotText(slot)}
+            <span ref={textRef} style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>
+                {renderScheduleSlotText(slot)}
+            </span>
         </div>
     );
 }
@@ -572,6 +582,7 @@ export const StoryJadwalCanvas = ({
     pinnedBottomDoctors = null,
     selectedDay = 'Senin',
     config,
+    canAutoAddSlide = false,
     onOverflowDetected,
     selectedElement = null,
     onSelectElement
@@ -614,18 +625,29 @@ export const StoryJadwalCanvas = ({
     const headerOffsetY = Number(config.headerOffsetY) || 0;
     const tableOffsetY = Number(config.tableOffsetY) || 0;
 
-    // Auto-scale table down whenever combined tables (specialists + Dokter Umum & MCU) exceed available height above footer
+    // Smart overflow handler:
+    // 1) If auto-split is enabled and more slides can be added, keep full font size (autoTableScale = 1) and automatically add +1 slide!
+    // 2) Only shrink autoTableScale when auto-split is OFF or max slides are reached, so the table never collides with the footer.
     useEffect(() => {
         const vp = tableViewportRef.current;
         const inner = tableInnerRef.current;
         if (!vp || !inner) return;
 
         const frameId = requestAnimationFrame(() => {
+            if (canAutoAddSlide && autoTableScale < 0.99) {
+                setAutoTableScale(1);
+                return;
+            }
+
             const availH = vp.clientHeight;
             const actualH = inner.scrollHeight;
             if (availH <= 80 || actualH <= 0) return;
 
             if (actualH > availH + 2) {
+                if (canAutoAddSlide && onOverflowDetected) {
+                    onOverflowDetected({ availH, actualH });
+                    return;
+                }
                 const needed = Math.max(0.55, (availH / actualH) * autoTableScale * 0.985);
                 if (Math.abs(needed - autoTableScale) > 0.01) {
                     setAutoTableScale(needed);
@@ -641,6 +663,8 @@ export const StoryJadwalCanvas = ({
         return () => cancelAnimationFrame(frameId);
     }, [
         autoTableScale,
+        canAutoAddSlide,
+        onOverflowDetected,
         doctors,
         pinnedBottomDoctors,
         cols,
