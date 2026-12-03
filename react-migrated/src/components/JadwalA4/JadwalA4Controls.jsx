@@ -322,7 +322,7 @@ export const JadwalA4Controls = ({
                             <input
                                 type="range"
                                 min={70}
-                                max={135}
+                                max={200}
                                 step={5}
                                 value={config.fontScale}
                                 onChange={(e) => onUpdateConfig({ fontScale: Number(e.target.value) })}
@@ -330,8 +330,8 @@ export const JadwalA4Controls = ({
                             />
                             <div className="flex justify-between text-[10px] text-slate-400">
                                 <span>70%</span>
-                                <span>100%</span>
-                                <span>135%</span>
+                                <span>130%</span>
+                                <span>200%</span>
                             </div>
                         </div>
 

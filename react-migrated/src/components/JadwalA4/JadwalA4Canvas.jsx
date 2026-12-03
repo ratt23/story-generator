@@ -198,8 +198,8 @@ function renderCompactWeeklySchedule(schedule, days, fontPx, theme) {
                                             backgroundColor: theme.execBg,
                                             border: `1px solid ${theme.execBorder}`,
                                             color: theme.execText,
-                                            borderRadius: '3px',
-                                            padding: '0.5px 4px',
+                                            borderRadius: `${Math.max(3, Math.round(fontPx * 0.28))}px`,
+                                            padding: `${Math.max(1, Math.round(fontPx * 0.12))}px ${Math.max(4, Math.round(fontPx * 0.38))}px`,
                                             fontWeight: 700,
                                             fontSize: `${Math.max(7, fontPx * 0.92).toFixed(1)}px`,
                                             whiteSpace: 'nowrap'
@@ -264,7 +264,7 @@ export const JadwalA4Canvas = ({
     const groups = allGroups;
     const fontScale = (config.fontScale || 100) / 100;
 
-    // Auto-fit solver: measures actual content height vs A4 viewport and scales smoothly so 100% of doctors fit at maximum readable size
+    // Auto-fit solver: maximizes font & padding to fill available A4 table space cleanly without clipping
     useEffect(() => {
         const vp = viewportRef.current;
         const inner = contentRef.current;
@@ -277,12 +277,15 @@ export const JadwalA4Canvas = ({
 
             if (actualH > availH + 1) {
                 const needed = Math.max(0.45, (availH / actualH) * fitScale * 0.985);
-                if (Math.abs(needed - fitScale) > 0.006) {
+                if (Math.abs(needed - fitScale) > 0.005) {
                     setFitScale(needed);
                 }
-            } else if (fitScale < 1.85 && actualH < availH * 0.965) {
-                const grown = Math.min(1.85, (availH / actualH) * fitScale * 0.985);
-                if (grown - fitScale > 0.01) {
+            } else if (fitScale < 2.4 && actualH < availH * 0.985) {
+                // Damped growth step so it smoothly maximizes into remaining space without overshooting
+                const ratio = availH / actualH;
+                const step = 1 + (ratio - 1) * 0.72;
+                const grown = Math.min(2.4, fitScale * step);
+                if (grown - fitScale > 0.006) {
                     setFitScale(grown);
                 }
             }
@@ -291,11 +294,11 @@ export const JadwalA4Canvas = ({
         return () => cancelAnimationFrame(frameId);
     }, [
         fitScale,
+        fillerSideOverrides,
         doctors,
         config.orientation,
         config.layoutMode,
         config.includeSunday,
-        config.showPhotos,
         config.fontScale,
         config.customNote,
         config.periodSubtitle,
@@ -410,10 +413,10 @@ export const JadwalA4Canvas = ({
         return () => cancelAnimationFrame(frameId);
     });
 
-    const baseNamePx = (isTwoCol ? 13.8 : 12.8) * fontScale * fitScale;
-    const baseTimePx = (isTwoCol ? 12.8 : 11.8) * fontScale * fitScale;
-    const baseGroupPx = (isTwoCol ? 12.0 : 11.4) * fontScale * fitScale;
-    const cellPadY = Math.max(1.2, (isTwoCol ? 3.0 : 2.5) * fitScale);
+    const baseNamePx = (isTwoCol ? 14.4 : 13.4) * fontScale * fitScale;
+    const baseTimePx = (isTwoCol ? 13.4 : 12.4) * fontScale * fitScale;
+    const baseGroupPx = (isTwoCol ? 12.6 : 11.8) * fontScale * fitScale;
+    const cellPadY = Math.max(1.2, (isTwoCol ? 3.2 : 2.8) * fitScale);
 
     return (
         <div
