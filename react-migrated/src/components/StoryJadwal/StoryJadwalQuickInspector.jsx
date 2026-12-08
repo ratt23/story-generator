@@ -243,6 +243,36 @@ export const StoryJadwalQuickInspector = ({
 
                         <div className="space-y-1">
                             <label className="block text-[11px] font-semibold text-slate-600">
+                                Gaya Tabel
+                            </label>
+                            <div className="grid grid-cols-2 gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => onUpdateConfig({ tableStyle: 'cards' })}
+                                    className={`py-1.5 text-[11px] font-bold rounded border transition-colors ${
+                                        config.tableStyle !== 'compact-list'
+                                            ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
+                                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    Kartu + Foto
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onUpdateConfig({ tableStyle: 'compact-list' })}
+                                    className={`py-1.5 text-[11px] font-bold rounded border transition-colors ${
+                                        config.tableStyle === 'compact-list'
+                                            ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
+                                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    Daftar Ringkas
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-600">
                                 Jumlah Kolom
                             </label>
                             <div className="grid grid-cols-4 gap-1">

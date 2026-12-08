@@ -342,6 +342,39 @@ export const StoryJadwalControls = ({
                             )}
                         </div>
 
+                        {/* Gaya Tabel (Kartu + Foto vs Daftar Ringkas) */}
+                        <div className="space-y-1.5">
+                            <label className="block text-xs font-semibold text-slate-700">
+                                Gaya Tabel Jadwal
+                            </label>
+                            <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => onUpdateConfig({ tableStyle: 'cards' })}
+                                    className={`px-2 py-2 text-xs font-bold rounded-md border text-center transition-colors ${
+                                        config.tableStyle !== 'compact-list'
+                                            ? 'bg-[#1e3a8a] text-white border-[#1e3a8a] shadow-xs'
+                                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    Kartu + Foto
+                                    <span className="block text-[10px] font-normal opacity-80">Gaya Kartu Biru</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onUpdateConfig({ tableStyle: 'compact-list' })}
+                                    className={`px-2 py-2 text-xs font-bold rounded-md border text-center transition-colors ${
+                                        config.tableStyle === 'compact-list'
+                                            ? 'bg-[#1e3a8a] text-white border-[#1e3a8a] shadow-xs'
+                                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    Daftar Ringkas
+                                    <span className="block text-[10px] font-normal opacity-80">1 Slide · 2 Kolom</span>
+                                </button>
+                            </div>
+                        </div>
+
                         {/* Jumlah Kolom / Tabel */}
                         <div className="space-y-1.5">
                             <label className="block text-xs font-semibold text-slate-700">

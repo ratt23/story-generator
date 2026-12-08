@@ -648,7 +648,10 @@ export const StoryJadwalCanvas = ({
                     onOverflowDetected({ availH, actualH });
                     return;
                 }
-                const needed = Math.max(0.55, (availH / actualH) * autoTableScale * 0.985);
+                const needed = Math.max(
+                    config.tableStyle === 'compact-list' ? 0.38 : 0.55,
+                    (availH / actualH) * autoTableScale * 0.985
+                );
                 if (Math.abs(needed - autoTableScale) > 0.01) {
                     setAutoTableScale(needed);
                 }
@@ -680,6 +683,7 @@ export const StoryJadwalCanvas = ({
         config.dateSubtitle,
         config.customMessage,
         config.photoStyle,
+        config.tableStyle,
         selectedDay
     ]);
 
@@ -734,6 +738,7 @@ export const StoryJadwalCanvas = ({
         config.dateSubtitle,
         config.customMessage,
         config.photoStyle,
+        config.tableStyle,
         selectedDay
     ]);
 
@@ -943,7 +948,234 @@ export const StoryJadwalCanvas = ({
                     >
                         SILAKAN PILIH DOKTER UNTUK HARI {selectedDay.toUpperCase()}
                     </div>
-                ) : (() => {
+                ) : config.tableStyle === 'compact-list' ? (() => {
+                    const listCols =
+                        config.columnMode === 'auto' || !config.columnMode
+                            ? allGroups.length <= 1 && count <= 8
+                                ? 1
+                                : 2
+                            : Math.min(3, Math.max(1, Number(config.columnMode)));
+
+                    // Sequential balanced column split (Left column top-to-bottom -> Right column top-to-bottom)
+                    const listBuckets = Array.from({ length: listCols }, () => []);
+                    if (listCols === 1) {
+                        listBuckets[0] = allGroups;
+                    } else {
+                        const groupWeights = allGroups.map((g) => {
+                            const docLines = g.doctors.reduce((acc, doc) => {
+                                const slots = parseScheduleSlots(doc.schedule?.[selectedDay] || '-');
+                                return acc + Math.max(1, slots.length);
+                            }, 0);
+                            return 1.3 + docLines;
+                        });
+                        const totalWeight = groupWeights.reduce((a, b) => a + b, 0);
+                        const targetPerCol = totalWeight / listCols;
+
+                        let colIdx = 0;
+                        let running = 0;
+                        allGroups.forEach((g, idx) => {
+                            const w = groupWeights[idx];
+                            if (
+                                colIdx < listCols - 1 &&
+                                listBuckets[colIdx].length > 0 &&
+                                running + w * 0.5 > targetPerCol
+                            ) {
+                                colIdx += 1;
+                                running = 0;
+                            }
+                            listBuckets[colIdx].push(g);
+                            running += w;
+                        });
+                    }
+
+                    // Clean editorial font sizing scaled by sliders & autoTableScale so ALL doctors fit cleanly on Slide 1
+                    const baseListScale = effectiveTableScale * (listCols === 3 ? 0.82 : listCols === 1 ? 1.12 : 1);
+                    const specPx = Math.max(9.5, 18.5 * baseListScale * (specialtyFontScale * 0.85));
+                    const docNamePx = Math.max(9, 16 * baseListScale * (fontScale * 0.85));
+                    const timePx = Math.max(9, 15 * baseListScale * (timeFontScale * 0.8));
+                    const headingColor =
+                        config.theme === 'purple-pink'
+                            ? '#6b21a8'
+                            : config.theme === 'orange-yellow'
+                                ? '#c2410c'
+                                : '#0B3E75';
+
+                    const formatWitTime = (slot) => {
+                        const trimmed = String(slot || '').trim();
+                        if (!trimmed || trimmed === '-') return '-';
+                        const execMatch = trimmed.match(/^(.*?)(\s*\([^)]*executive[^)]*\))$/i);
+                        if (execMatch) {
+                            const timePart = execMatch[1].trim();
+                            const hasTz = /\b(wit|wib|wita)\b/i.test(timePart);
+                            return (
+                                <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                                    <span style={{ whiteSpace: 'nowrap' }}>
+                                        {hasTz ? timePart : `${timePart} WIT`}
+                                    </span>
+                                    <span
+                                        style={{
+                                            fontStyle: 'italic',
+                                            fontSize: '0.84em',
+                                            color: '#92400e',
+                                            backgroundColor: '#FEF3C7',
+                                            padding: '1px 6px',
+                                            borderRadius: '4px',
+                                            marginTop: '1px',
+                                            whiteSpace: 'nowrap'
+                                        }}
+                                    >
+                                        {execMatch[2].trim()}
+                                    </span>
+                                </span>
+                            );
+                        }
+                        const hasTz = /\b(wit|wib|wita)\b/i.test(trimmed);
+                        return hasTz ? trimmed : `${trimmed} WIT`;
+                    };
+
+                    return (
+                        <div
+                            ref={gridRef}
+                            data-editable-box="table"
+                            onClick={handleElementClick('table')}
+                            title="Klik untuk edit gaya tabel, font & posisi"
+                            style={{
+                                width: '100%',
+                                backgroundColor: 'rgba(255, 255, 255, 0.96)',
+                                borderRadius: '22px',
+                                padding: `${Math.max(16, Math.round(24 * baseListScale))}px ${Math.max(18, Math.round(28 * baseListScale))}px`,
+                                boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)',
+                                border: '1px solid #e2e8f0',
+                                boxSizing: 'border-box',
+                                cursor: onSelectElement ? 'pointer' : 'default',
+                                ...getSelectionOutline('table')
+                            }}
+                        >
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'stretch',
+                                    width: '100%'
+                                }}
+                            >
+                                {listBuckets.map((colGroups, colIdx) => (
+                                    <div
+                                        key={colIdx}
+                                        style={{
+                                            flex: '1 1 0',
+                                            minWidth: 0,
+                                            paddingLeft: colIdx > 0 ? `${Math.max(12, Math.round(18 * baseListScale))}px` : '0px',
+                                            paddingRight:
+                                                colIdx < listBuckets.length - 1
+                                                    ? `${Math.max(12, Math.round(18 * baseListScale))}px`
+                                                    : '0px',
+                                            borderLeft: colIdx > 0 ? '1.5px solid #cbd5e1' : 'none',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: `${Math.max(6, Math.round(10 * baseListScale))}px`
+                                        }}
+                                    >
+                                        {colGroups.map((group, gIdx) => (
+                                            <div
+                                                key={group.specialty}
+                                                style={{
+                                                    width: '100%',
+                                                    borderTop: gIdx > 0 ? '1.5px solid #cbd5e1' : 'none',
+                                                    paddingTop:
+                                                        gIdx > 0
+                                                            ? `${Math.max(8, Math.round(11 * baseListScale))}px`
+                                                            : '0px'
+                                                }}
+                                            >
+                                                <div
+                                                    style={{
+                                                        fontFamily: FONT_HEADING,
+                                                        fontWeight: 800,
+                                                        fontSize: `${specPx.toFixed(1)}px`,
+                                                        color: headingColor,
+                                                        lineHeight: 1.22,
+                                                        marginBottom: `${Math.max(2, Math.round(4 * baseListScale))}px`,
+                                                        textAlign: 'left'
+                                                    }}
+                                                >
+                                                    {group.specialty}
+                                                </div>
+                                                <div
+                                                    style={{
+                                                        display: 'flex',
+                                                        flexDirection: 'column',
+                                                        gap: `${Math.max(2, Math.round(3.5 * baseListScale))}px`
+                                                    }}
+                                                >
+                                                    {group.doctors.map((doc) => {
+                                                        const slots = parseScheduleSlots(
+                                                            doc.schedule?.[selectedDay] || '-'
+                                                        );
+                                                        return (
+                                                            <div
+                                                                key={doc.id}
+                                                                onClick={(e) => {
+                                                                    if (!onSelectElement) return;
+                                                                    e.stopPropagation();
+                                                                    onSelectElement('table', doc.id);
+                                                                }}
+                                                                style={{
+                                                                    display: 'flex',
+                                                                    alignItems: 'flex-start',
+                                                                    justifyContent: 'space-between',
+                                                                    gap: '10px',
+                                                                    width: '100%',
+                                                                    cursor: onSelectElement ? 'pointer' : 'default'
+                                                                }}
+                                                            >
+                                                                <span
+                                                                    style={{
+                                                                        fontFamily: FONT_BODY,
+                                                                        fontWeight: 400,
+                                                                        fontSize: `${docNamePx.toFixed(1)}px`,
+                                                                        color: '#334155',
+                                                                        lineHeight: 1.25,
+                                                                        textAlign: 'left',
+                                                                        flex: '1 1 auto',
+                                                                        minWidth: 0,
+                                                                        wordBreak: 'break-word'
+                                                                    }}
+                                                                >
+                                                                    {doc.name}
+                                                                </span>
+                                                                <div
+                                                                    style={{
+                                                                        display: 'flex',
+                                                                        flexDirection: 'column',
+                                                                        alignItems: 'flex-end',
+                                                                        gap: '2px',
+                                                                        flexShrink: 0,
+                                                                        fontFamily: FONT_BODY,
+                                                                        fontWeight: 400,
+                                                                        fontSize: `${timePx.toFixed(1)}px`,
+                                                                        color: '#475569',
+                                                                        lineHeight: 1.25,
+                                                                        textAlign: 'right'
+                                                                    }}
+                                                                >
+                                                                    {slots.map((slot, sIdx) => (
+                                                                        <div key={sIdx} style={{ whiteSpace: 'nowrap' }}>
+                                                                            {formatWitTime(slot)}
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    );
+                })() : (() => {
                     const effectiveCols = Math.min(cols, Math.max(1, regularGroups.length));
 
                     // Distribute regular specialty tables evenly across columns by estimated visual weight

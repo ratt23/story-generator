@@ -172,6 +172,17 @@ export const JadwalA4Controls = ({
                             <label className="flex items-center gap-2 cursor-pointer select-none">
                                 <input
                                     type="checkbox"
+                                    checked={config.autoFitPage !== false}
+                                    onChange={(e) => onUpdateConfig({ autoFitPage: e.target.checked })}
+                                    className="h-3.5 w-3.5 rounded border-slate-300 text-[#1e3a8a]"
+                                />
+                                <span className="text-xs font-medium text-slate-700">
+                                    Auto-Fit 1 Halaman (anti terpotong)
+                                </span>
+                            </label>
+                            <label className="flex items-center gap-2 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
                                     checked={Boolean(config.includeSunday)}
                                     onChange={(e) => onUpdateConfig({ includeSunday: e.target.checked })}
                                     className="h-3.5 w-3.5 rounded border-slate-300 text-[#1e3a8a]"
@@ -322,7 +333,7 @@ export const JadwalA4Controls = ({
                             <input
                                 type="range"
                                 min={70}
-                                max={200}
+                                max={250}
                                 step={5}
                                 value={config.fontScale}
                                 onChange={(e) => onUpdateConfig({ fontScale: Number(e.target.value) })}
@@ -330,8 +341,8 @@ export const JadwalA4Controls = ({
                             />
                             <div className="flex justify-between text-[10px] text-slate-400">
                                 <span>70%</span>
-                                <span>130%</span>
-                                <span>200%</span>
+                                <span>150%</span>
+                                <span>250%</span>
                             </div>
                         </div>
 

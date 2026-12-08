@@ -34,6 +34,7 @@ export const StoryJadwalPage = () => {
 
     const [config, setConfig] = useState({
         format: 'story', // 'story' (1080x1920) | 'square' (1080x1080)
+        tableStyle: 'cards', // 'cards' (Kartu + Foto) | 'compact-list' (Daftar Ringkas 2 kolom seperti referensi)
         slideCount: 1, // 1 | 2 | 3 | 4
         autoSplitOverflow: true, // Auto-add slides when grid touches header/footer
         columnMode: 'auto', // 'auto' | 1 | 2 | 3
@@ -142,14 +143,19 @@ export const StoryJadwalPage = () => {
         return dayDoctors.filter((doc) => idSet.has(doc.id));
     }, [dayDoctors, selectedDoctorIds]);
 
-    // Separate specialist doctors (split across slides) from Dokter Umum & MCU (pinned at bottom of every slide)
+    const isCompactList = config.tableStyle === 'compact-list';
+
+    // Separate specialist doctors (split across slides) from Dokter Umum & MCU (pinned at bottom of last slide in 'cards' mode)
+    // In 'compact-list' mode, all doctors (including Dokter Umum & MCU) flow cleanly together inside the 2-column list
     const selectedSpecialistDoctors = useMemo(() => {
+        if (isCompactList) return selectedDoctors;
         return selectedDoctors.filter((doc) => !isGeneralOrMcuSpecialty(doc.specialty));
-    }, [selectedDoctors]);
+    }, [selectedDoctors, isCompactList]);
 
     const selectedGeneralMcuDoctors = useMemo(() => {
+        if (isCompactList) return [];
         return selectedDoctors.filter((doc) => isGeneralOrMcuSpecialty(doc.specialty));
-    }, [selectedDoctors]);
+    }, [selectedDoctors, isCompactList]);
 
     // Reset auto-added slides whenever layout parameters change so it recalculates the optimal minimum
     useEffect(() => {
@@ -158,6 +164,7 @@ export const StoryJadwalPage = () => {
         selectedDoctors.length,
         selectedDay,
         config.format,
+        config.tableStyle,
         config.slideCount,
         config.autoSplitOverflow,
         config.columnMode,
@@ -175,9 +182,10 @@ export const StoryJadwalPage = () => {
     ]);
 
     const maxAllowedSlides = Math.min(12, Math.max(1, selectedSpecialistDoctors.length || 1));
-    const effectiveSlideCount = config.autoSplitOverflow
-        ? Math.min(maxAllowedSlides, Math.max(1, config.slideCount + autoExtraSlides))
-        : config.slideCount;
+    const effectiveSlideCount =
+        config.autoSplitOverflow && !isCompactList
+            ? Math.min(maxAllowedSlides, Math.max(1, config.slideCount + autoExtraSlides))
+            : config.slideCount;
 
     // Split specialist doctors evenly into slides (Dokter Umum & MCU stay pinned at bottom of every slide)
     const slides = useMemo(() => {
@@ -607,6 +615,7 @@ export const StoryJadwalPage = () => {
                                 selectedDay={selectedDay}
                                 config={config}
                                 canAutoAddSlide={
+                                    !isCompactList &&
                                     Boolean(config.autoSplitOverflow) &&
                                     effectiveSlideCount < maxAllowedSlides &&
                                     currentSlideDoctors.length > 1

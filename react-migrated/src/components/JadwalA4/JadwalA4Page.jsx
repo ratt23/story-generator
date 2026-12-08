@@ -25,13 +25,14 @@ export const JadwalA4Page = () => {
         orientation: 'portrait', // 'portrait' (1240x1754) | 'landscape' (1754x1240)
         layoutMode: '2-col', // '2-col' (2 kolom berdampingan) | '1-col' (1 tabel matriks penuh)
         pageCount: 1, // 1 | 2 | 3
+        autoFitPage: true,
         includeSunday: false,
         headerTitle: 'JADWAL PRAKTEK DOKTER',
         hospitalSubtitle: '',
         periodSubtitle: '',
         customNote: '',
         logoUrl: '',
-        fontScale: 100,
+        fontScale: 115,
         theme: 'siloam-dots'
     });
 

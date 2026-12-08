@@ -264,6 +264,8 @@ export const JadwalA4Canvas = ({
     const groups = allGroups;
     const fontScale = (config.fontScale || 100) / 100;
 
+    const autoFitEnabled = config.autoFitPage !== false;
+
     // Auto-fit solver: maximizes font & padding to fill available A4 table space cleanly without clipping
     useEffect(() => {
         const vp = viewportRef.current;
@@ -271,6 +273,11 @@ export const JadwalA4Canvas = ({
         if (!vp || !inner || doctors.length === 0) return;
 
         const frameId = requestAnimationFrame(() => {
+            if (!autoFitEnabled) {
+                if (Math.abs(fitScale - 1) > 0.005) setFitScale(1);
+                return;
+            }
+
             const availH = vp.clientHeight;
             const actualH = inner.scrollHeight;
             if (availH <= 50 || actualH <= 0) return;
@@ -280,11 +287,11 @@ export const JadwalA4Canvas = ({
                 if (Math.abs(needed - fitScale) > 0.005) {
                     setFitScale(needed);
                 }
-            } else if (fitScale < 2.4 && actualH < availH * 0.985) {
+            } else if (fitScale < 2.6 && actualH < availH * 0.985) {
                 // Damped growth step so it smoothly maximizes into remaining space without overshooting
                 const ratio = availH / actualH;
                 const step = 1 + (ratio - 1) * 0.72;
-                const grown = Math.min(2.4, fitScale * step);
+                const grown = Math.min(2.6, fitScale * step);
                 if (grown - fitScale > 0.006) {
                     setFitScale(grown);
                 }
@@ -294,6 +301,7 @@ export const JadwalA4Canvas = ({
         return () => cancelAnimationFrame(frameId);
     }, [
         fitScale,
+        autoFitEnabled,
         fillerSideOverrides,
         doctors,
         config.orientation,
@@ -413,10 +421,12 @@ export const JadwalA4Canvas = ({
         return () => cancelAnimationFrame(frameId);
     });
 
-    const baseNamePx = (isTwoCol ? 14.4 : 13.4) * fontScale * fitScale;
-    const baseTimePx = (isTwoCol ? 13.4 : 12.4) * fontScale * fitScale;
-    const baseGroupPx = (isTwoCol ? 12.6 : 11.8) * fontScale * fitScale;
-    const cellPadY = Math.max(1.2, (isTwoCol ? 3.2 : 2.8) * fitScale);
+    // Larger base typography; when user pushes fontScale > 100%, tighten vertical padding so text itself grows noticeably larger
+    const padCompression = fontScale > 1 ? Math.max(0.45, 1 / Math.pow(fontScale, 1.25)) : 1;
+    const baseNamePx = (isTwoCol ? 16.0 : 14.8) * fontScale * fitScale;
+    const baseTimePx = (isTwoCol ? 14.8 : 13.6) * fontScale * fitScale;
+    const baseGroupPx = (isTwoCol ? 13.4 : 12.6) * fontScale * fitScale;
+    const cellPadY = Math.max(0.8, (isTwoCol ? 2.8 : 2.4) * fitScale * padCompression);
 
     return (
         <div
