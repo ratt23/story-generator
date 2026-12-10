@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { Fragment, useState, useRef, useEffect, useLayoutEffect } from 'react';
 import '@fontsource/aileron/400.css';
 import '@fontsource/aileron/600.css';
 import '@fontsource/aileron/700.css';
@@ -585,15 +585,19 @@ export const StoryJadwalCanvas = ({
     canAutoAddSlide = false,
     onOverflowDetected,
     selectedElement = null,
-    onSelectElement
+    onSelectElement,
+    onCompactSplitChange
 }) => {
     const [logoHidden, setLogoHidden] = useState(false);
     const [autoTableScale, setAutoTableScale] = useState(1);
+    const [isDraggingDivider, setIsDraggingDivider] = useState(false);
+    const [isHoveringDivider, setIsHoveringDivider] = useState(false);
     const canvasRef = useRef(null);
     const headerRef = useRef(null);
     const tableViewportRef = useRef(null);
     const tableInnerRef = useRef(null);
     const gridRef = useRef(null);
+    const compactRowRef = useRef(null);
     const lowerBoundRef = useRef(null);
 
     const isSquare = config.format === 'square';
@@ -684,6 +688,7 @@ export const StoryJadwalCanvas = ({
         config.customMessage,
         config.photoStyle,
         config.tableStyle,
+        config.compactSplitRatio,
         selectedDay
     ]);
 
@@ -739,11 +744,13 @@ export const StoryJadwalCanvas = ({
         config.customMessage,
         config.photoStyle,
         config.tableStyle,
+        config.compactSplitRatio,
         selectedDay
     ]);
 
-    const canvasPaddingX = isA4 ? 36 : isSquare ? 44 : 52;
-    const canvasPaddingY = isA4 ? 28 : isSquare ? 36 : 48;
+    const isCompactList = config.tableStyle === 'compact-list';
+    const canvasPaddingX = isCompactList ? (isA4 ? 16 : 18) : isA4 ? 36 : isSquare ? 44 : 52;
+    const canvasPaddingY = isCompactList ? (isA4 ? 22 : isSquare ? 26 : 34) : isA4 ? 28 : isSquare ? 36 : 48;
 
     const allGroups = groupDoctorsBySpecialty(doctors);
     const regularGroups = allGroups.filter((g) => !isGeneralOrMcuSpecialty(g.specialty));
@@ -804,6 +811,7 @@ export const StoryJadwalCanvas = ({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'flex-start',
+                        paddingLeft: isCompactList ? '14px' : '0px',
                         marginBottom: isSquare ? '10px' : '16px'
                     }}
                 >
@@ -956,49 +964,168 @@ export const StoryJadwalCanvas = ({
                                 : 2
                             : Math.min(3, Math.max(1, Number(config.columnMode)));
 
-                    // Sequential balanced column split (Left column top-to-bottom -> Right column top-to-bottom)
+                    // Smart column assignment:
+                    // Keep each specialty group intact; place shorter-name specialties on the left
+                    // and longer-name specialties on the right, balanced by vertical height,
+                    // with dynamic column widths so the divider shifts naturally instead of staying 50/50.
                     const listBuckets = Array.from({ length: listCols }, () => []);
+                    const colFlexWeights = Array.from({ length: listCols }, () => 1);
                     if (listCols === 1) {
                         listBuckets[0] = allGroups;
                     } else {
-                        const groupWeights = allGroups.map((g) => {
-                            const docLines = g.doctors.reduce((acc, doc) => {
+                        const groupMeta = allGroups.map((g, origIdx) => {
+                            let maxNameLen = 0;
+                            let docLines = 0;
+                            g.doctors.forEach((doc) => {
+                                const nameLen = String(doc.name || '').trim().length;
+                                if (nameLen > maxNameLen) maxNameLen = nameLen;
                                 const slots = parseScheduleSlots(doc.schedule?.[selectedDay] || '-');
-                                return acc + Math.max(1, slots.length);
-                            }, 0);
-                            return 1.3 + docLines;
+                                const extraWrap = nameLen > 54 ? 0.6 : 0;
+                                docLines += Math.max(1, slots.length) + extraWrap;
+                            });
+                            const headingLen = String(g.specialty || '').trim().length;
+                            const widthScore = Math.max(maxNameLen, Math.round(headingLen * 0.72));
+                            return {
+                                group: g,
+                                origIdx,
+                                widthScore,
+                                weight: 1.3 + docLines
+                            };
                         });
-                        const totalWeight = groupWeights.reduce((a, b) => a + b, 0);
-                        const targetPerCol = totalWeight / listCols;
 
-                        let colIdx = 0;
-                        let running = 0;
-                        allGroups.forEach((g, idx) => {
-                            const w = groupWeights[idx];
-                            if (
-                                colIdx < listCols - 1 &&
-                                listBuckets[colIdx].length > 0 &&
-                                running + w * 0.5 > targetPerCol
-                            ) {
-                                colIdx += 1;
-                                running = 0;
+                        // Sort specialty groups by shortest doctor name -> longest doctor name
+                        const sortedByWidth = [...groupMeta].sort(
+                            (a, b) => a.widthScore - b.widthScore || a.origIdx - b.origIdx
+                        );
+                        const totalWeight = sortedByWidth.reduce((sum, item) => sum + item.weight, 0);
+
+                        if (listCols === 2 && sortedByWidth.length >= 2) {
+                            let bestSplit = 1;
+                            let bestDiff = Infinity;
+                            let running = 0;
+                            for (let i = 0; i < sortedByWidth.length - 1; i++) {
+                                running += sortedByWidth[i].weight;
+                                const diff = Math.abs(running - (totalWeight - running));
+                                if (diff < bestDiff) {
+                                    bestDiff = diff;
+                                    bestSplit = i + 1;
+                                }
                             }
-                            listBuckets[colIdx].push(g);
-                            running += w;
+                            listBuckets[0] = sortedByWidth
+                                .slice(0, bestSplit)
+                                .sort((a, b) => a.origIdx - b.origIdx)
+                                .map((item) => item.group);
+                            listBuckets[1] = sortedByWidth
+                                .slice(bestSplit)
+                                .sort((a, b) => a.origIdx - b.origIdx)
+                                .map((item) => item.group);
+                        } else {
+                            const targetPerCol = totalWeight / listCols;
+                            const tempBuckets = Array.from({ length: listCols }, () => []);
+                            let colIdx = 0;
+                            let running = 0;
+                            sortedByWidth.forEach((item) => {
+                                if (
+                                    colIdx < listCols - 1 &&
+                                    tempBuckets[colIdx].length > 0 &&
+                                    running + item.weight * 0.5 > targetPerCol
+                                ) {
+                                    colIdx += 1;
+                                    running = 0;
+                                }
+                                tempBuckets[colIdx].push(item);
+                                running += item.weight;
+                            });
+                            tempBuckets.forEach((bucket, idx) => {
+                                listBuckets[idx] = bucket
+                                    .sort((a, b) => a.origIdx - b.origIdx)
+                                    .map((item) => item.group);
+                            });
+                        }
+
+                        // Compute proportional column widths from each column's peak content width
+                        const rawNeeds = listBuckets.map((colGroups) => {
+                            if (!colGroups.length) return 30;
+                            let peakRow = 0;
+                            colGroups.forEach((g) => {
+                                const headingNeed = String(g.specialty || '').trim().length * 0.95;
+                                if (headingNeed > peakRow) peakRow = headingNeed;
+                                g.doctors.forEach((doc) => {
+                                    const nameLen = String(doc.name || '').trim().length;
+                                    const slots = parseScheduleSlots(doc.schedule?.[selectedDay] || '-');
+                                    const maxTimeLen = slots.reduce((m, s) => {
+                                        const clean = String(s).replace(/\([^)]*executive[^)]*\)/i, '').trim();
+                                        const withTz = /\b(wit|wib|wita)\b/i.test(clean)
+                                            ? clean.length
+                                            : clean.length + 4;
+                                        return Math.max(m, withTz);
+                                    }, 14);
+                                    const rowNeed = nameLen + maxTimeLen * 0.85 + 3;
+                                    if (rowNeed > peakRow) peakRow = rowNeed;
+                                });
+                            });
+                            return Math.max(28, peakRow);
                         });
+
+                        const sumNeeds = rawNeeds.reduce((a, b) => a + b, 0) || 1;
+                        if (listCols === 2) {
+                            const hasManualSplit =
+                                typeof config.compactSplitRatio === 'number' &&
+                                !Number.isNaN(config.compactSplitRatio);
+                            const leftPct = hasManualSplit
+                                ? Math.max(25, Math.min(75, config.compactSplitRatio))
+                                : Number((Math.max(0.33, Math.min(0.52, rawNeeds[0] / sumNeeds)) * 100).toFixed(2));
+                            colFlexWeights[0] = leftPct;
+                            colFlexWeights[1] = Number((100 - leftPct).toFixed(2));
+                        } else {
+                            rawNeeds.forEach((n, idx) => {
+                                const ratio = Math.max(0.24, Math.min(0.48, n / sumNeeds));
+                                colFlexWeights[idx] = Number((ratio * 100).toFixed(2));
+                            });
+                        }
                     }
+
+                    const handleDividerPointerDown = (e) => {
+                        if (!onCompactSplitChange || listCols !== 2) return;
+                        e.stopPropagation();
+                        e.preventDefault();
+                        const rowEl = compactRowRef.current;
+                        if (!rowEl) return;
+
+                        setIsDraggingDivider(true);
+                        const updateFromClientX = (clientX) => {
+                            const rect = rowEl.getBoundingClientRect();
+                            if (!rect.width) return;
+                            const rawPct = ((clientX - rect.left) / rect.width) * 100;
+                            const clamped = Math.max(25, Math.min(75, Math.round(rawPct * 2) / 2));
+                            onCompactSplitChange(clamped);
+                        };
+
+                        updateFromClientX(e.clientX);
+
+                        const handleMove = (ev) => {
+                            ev.preventDefault();
+                            updateFromClientX(ev.clientX);
+                        };
+                        const handleUp = () => {
+                            setIsDraggingDivider(false);
+                            window.removeEventListener('pointermove', handleMove);
+                            window.removeEventListener('pointerup', handleUp);
+                            window.removeEventListener('pointercancel', handleUp);
+                        };
+
+                        window.addEventListener('pointermove', handleMove);
+                        window.addEventListener('pointerup', handleUp);
+                        window.addEventListener('pointercancel', handleUp);
+                    };
 
                     // Clean editorial font sizing scaled by sliders & autoTableScale so ALL doctors fit cleanly on Slide 1
                     const baseListScale = effectiveTableScale * (listCols === 3 ? 0.82 : listCols === 1 ? 1.12 : 1);
                     const specPx = Math.max(9.5, 18.5 * baseListScale * (specialtyFontScale * 0.85));
                     const docNamePx = Math.max(9, 16 * baseListScale * (fontScale * 0.85));
                     const timePx = Math.max(9, 15 * baseListScale * (timeFontScale * 0.8));
-                    const headingColor =
-                        config.theme === 'purple-pink'
-                            ? '#6b21a8'
-                            : config.theme === 'orange-yellow'
-                                ? '#c2410c'
-                                : '#0B3E75';
+                    const headingColor = theme.groupHeaderColor || '#FDE68A';
+                    const listDividerColor = theme.rowDivider || 'rgba(255, 255, 255, 0.18)';
 
                     const formatWitTime = (slot) => {
                         const trimmed = String(slot || '').trim();
@@ -1015,9 +1142,11 @@ export const StoryJadwalCanvas = ({
                                     <span
                                         style={{
                                             fontStyle: 'italic',
+                                            fontWeight: 600,
                                             fontSize: '0.84em',
-                                            color: '#92400e',
-                                            backgroundColor: '#FEF3C7',
+                                            color: theme.execTimeColor || '#0B3E75',
+                                            backgroundColor: theme.execTimeBg || '#FEF3C7',
+                                            border: theme.execTimeBorder || '1px solid #FDE68A',
                                             padding: '1px 6px',
                                             borderRadius: '4px',
                                             marginTop: '1px',
@@ -1041,46 +1170,149 @@ export const StoryJadwalCanvas = ({
                             title="Klik untuk edit gaya tabel, font & posisi"
                             style={{
                                 width: '100%',
-                                backgroundColor: 'rgba(255, 255, 255, 0.96)',
-                                borderRadius: '22px',
-                                padding: `${Math.max(16, Math.round(24 * baseListScale))}px ${Math.max(18, Math.round(28 * baseListScale))}px`,
-                                boxShadow: '0 10px 30px rgba(15, 23, 42, 0.08)',
-                                border: '1px solid #e2e8f0',
+                                borderRadius: '18px',
+                                padding: `${Math.max(12, Math.round(16 * baseListScale))}px ${Math.max(12, Math.round(16 * baseListScale))}px`,
                                 boxSizing: 'border-box',
                                 cursor: onSelectElement ? 'pointer' : 'default',
+                                ...theme.cardStyle,
                                 ...getSelectionOutline('table')
                             }}
                         >
                             <div
+                                ref={compactRowRef}
                                 style={{
                                     display: 'flex',
                                     alignItems: 'stretch',
                                     width: '100%'
                                 }}
                             >
-                                {listBuckets.map((colGroups, colIdx) => (
-                                    <div
-                                        key={colIdx}
-                                        style={{
-                                            flex: '1 1 0',
-                                            minWidth: 0,
-                                            paddingLeft: colIdx > 0 ? `${Math.max(12, Math.round(18 * baseListScale))}px` : '0px',
-                                            paddingRight:
-                                                colIdx < listBuckets.length - 1
-                                                    ? `${Math.max(12, Math.round(18 * baseListScale))}px`
-                                                    : '0px',
-                                            borderLeft: colIdx > 0 ? '1.5px solid #cbd5e1' : 'none',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: `${Math.max(6, Math.round(10 * baseListScale))}px`
-                                        }}
-                                    >
+                                {listBuckets.map((colGroups, colIdx) => {
+                                    const useDraggableDivider = listCols === 2 && colIdx === 1;
+                                    const sidePad = Math.max(6, Math.round(9 * baseListScale));
+                                    return (
+                                        <Fragment key={colIdx}>
+                                            {useDraggableDivider && (
+                                                <div
+                                                    onPointerDown={handleDividerPointerDown}
+                                                    onMouseDown={(e) => e.stopPropagation()}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    onDoubleClick={(e) => {
+                                                        e.stopPropagation();
+                                                        if (onCompactSplitChange) onCompactSplitChange(null);
+                                                    }}
+                                                    onMouseEnter={() => setIsHoveringDivider(true)}
+                                                    onMouseLeave={() => setIsHoveringDivider(false)}
+                                                    title="Geser kiri/kanan untuk atur lebar kolom (klik 2x untuk reset otomatis)"
+                                                    style={{
+                                                        width: '14px',
+                                                        flexShrink: 0,
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        position: 'relative',
+                                                        cursor: onCompactSplitChange ? 'col-resize' : 'default',
+                                                        userSelect: 'none',
+                                                        touchAction: 'none'
+                                                    }}
+                                                >
+                                                    {/* Crisp vertical divider line (exported to PNG) */}
+                                                    <div
+                                                        style={{
+                                                            width: isDraggingDivider || isHoveringDivider ? '3px' : '1.5px',
+                                                            height: '100%',
+                                                            backgroundColor: isDraggingDivider
+                                                                ? '#FDE68A'
+                                                                : isHoveringDivider
+                                                                  ? 'rgba(253, 230, 138, 0.75)'
+                                                                  : listDividerColor,
+                                                            borderRadius: '2px',
+                                                            transition: 'width 0.12s ease, background-color 0.12s ease'
+                                                        }}
+                                                    />
+                                                    {/* Interactive grab pill + live percentage badge (hidden on PNG export) */}
+                                                    {(isHoveringDivider || isDraggingDivider) && onCompactSplitChange && (
+                                                        <div
+                                                            data-export-ignore="true"
+                                                            style={{
+                                                                position: 'absolute',
+                                                                top: '50%',
+                                                                left: '50%',
+                                                                transform: 'translate(-50%, -50%)',
+                                                                display: 'flex',
+                                                                flexDirection: 'column',
+                                                                alignItems: 'center',
+                                                                gap: '6px',
+                                                                pointerEvents: 'none',
+                                                                zIndex: 5
+                                                            }}
+                                                        >
+                                                            <div
+                                                                style={{
+                                                                    width: '12px',
+                                                                    height: '52px',
+                                                                    borderRadius: '9999px',
+                                                                    backgroundColor: '#FDE68A',
+                                                                    border: '2px solid #0B3E75',
+                                                                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
+                                                                    display: 'flex',
+                                                                    flexDirection: 'column',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'center',
+                                                                    gap: '3px'
+                                                                }}
+                                                            >
+                                                                <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#0B3E75' }} />
+                                                                <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#0B3E75' }} />
+                                                                <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#0B3E75' }} />
+                                                            </div>
+                                                            {isDraggingDivider && (
+                                                                <div
+                                                                    style={{
+                                                                        backgroundColor: '#0B3E75',
+                                                                        color: '#FDE68A',
+                                                                        border: '1px solid #FDE68A',
+                                                                        borderRadius: '9999px',
+                                                                        padding: '3px 10px',
+                                                                        fontSize: '14px',
+                                                                        fontWeight: 700,
+                                                                        whiteSpace: 'nowrap',
+                                                                        boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
+                                                                    }}
+                                                                >
+                                                                    {Math.round(colFlexWeights[0])}% | {Math.round(colFlexWeights[1])}%
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                            <div
+                                                style={{
+                                                    flex: `${colFlexWeights[colIdx]} 1 0`,
+                                                    minWidth: 0,
+                                                    paddingLeft:
+                                                        colIdx > 0
+                                                            ? `${useDraggableDivider ? sidePad : Math.max(12, Math.round(18 * baseListScale))}px`
+                                                            : '0px',
+                                                    paddingRight:
+                                                        colIdx < listBuckets.length - 1
+                                                            ? `${listCols === 2 ? sidePad : Math.max(12, Math.round(18 * baseListScale))}px`
+                                                            : '0px',
+                                                    borderLeft:
+                                                        colIdx > 0 && !useDraggableDivider
+                                                            ? `1.5px solid ${listDividerColor}`
+                                                            : 'none',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    gap: `${Math.max(6, Math.round(10 * baseListScale))}px`
+                                                }}
+                                            >
                                         {colGroups.map((group, gIdx) => (
                                             <div
                                                 key={group.specialty}
                                                 style={{
                                                     width: '100%',
-                                                    borderTop: gIdx > 0 ? '1.5px solid #cbd5e1' : 'none',
+                                                    borderTop: gIdx > 0 ? `1px solid ${listDividerColor}` : 'none',
                                                     paddingTop:
                                                         gIdx > 0
                                                             ? `${Math.max(8, Math.round(11 * baseListScale))}px`
@@ -1123,7 +1355,7 @@ export const StoryJadwalCanvas = ({
                                                                     display: 'flex',
                                                                     alignItems: 'flex-start',
                                                                     justifyContent: 'space-between',
-                                                                    gap: '10px',
+                                                                    gap: '6px',
                                                                     width: '100%',
                                                                     cursor: onSelectElement ? 'pointer' : 'default'
                                                                 }}
@@ -1131,9 +1363,9 @@ export const StoryJadwalCanvas = ({
                                                                 <span
                                                                     style={{
                                                                         fontFamily: FONT_BODY,
-                                                                        fontWeight: 400,
+                                                                        fontWeight: 500,
                                                                         fontSize: `${docNamePx.toFixed(1)}px`,
-                                                                        color: '#334155',
+                                                                        color: theme.nameColor || '#ffffff',
                                                                         lineHeight: 1.25,
                                                                         textAlign: 'left',
                                                                         flex: '1 1 auto',
@@ -1151,9 +1383,9 @@ export const StoryJadwalCanvas = ({
                                                                         gap: '2px',
                                                                         flexShrink: 0,
                                                                         fontFamily: FONT_BODY,
-                                                                        fontWeight: 400,
+                                                                        fontWeight: 500,
                                                                         fontSize: `${timePx.toFixed(1)}px`,
-                                                                        color: '#475569',
+                                                                        color: theme.timeColor || '#F8FAFC',
                                                                         lineHeight: 1.25,
                                                                         textAlign: 'right'
                                                                     }}
@@ -1170,8 +1402,10 @@ export const StoryJadwalCanvas = ({
                                                 </div>
                                             </div>
                                         ))}
-                                    </div>
-                                ))}
+                                            </div>
+                                        </Fragment>
+                                    );
+                                })}
                             </div>
                         </div>
                     );

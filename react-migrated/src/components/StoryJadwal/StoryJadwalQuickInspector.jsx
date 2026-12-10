@@ -271,6 +271,44 @@ export const StoryJadwalQuickInspector = ({
                             </div>
                         </div>
 
+                        {config.tableStyle === 'compact-list' && (
+                            <div className="space-y-1">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-[11px] font-semibold text-slate-600">
+                                        Garis Pemisah Kolom
+                                    </label>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-[11px] font-bold text-[#1e3a8a]">
+                                            {typeof config.compactSplitRatio === 'number'
+                                                ? `${Math.round(config.compactSplitRatio)}% / ${Math.round(100 - config.compactSplitRatio)}%`
+                                                : 'Otomatis'}
+                                        </span>
+                                        {typeof config.compactSplitRatio === 'number' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onUpdateConfig({ compactSplitRatio: null })}
+                                                className="text-[10px] text-slate-500 hover:text-[#1e3a8a] underline"
+                                            >
+                                                Auto
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                                <input
+                                    type="range"
+                                    min={25}
+                                    max={75}
+                                    step={1}
+                                    value={typeof config.compactSplitRatio === 'number' ? config.compactSplitRatio : 42}
+                                    onChange={(e) => onUpdateConfig({ compactSplitRatio: Number(e.target.value) })}
+                                    className="w-full accent-[#1e3a8a]"
+                                />
+                                <p className="text-[10px] text-slate-400">
+                                    Bisa juga langsung geser garis pemisah di kanvas (klik 2x garis untuk reset Auto).
+                                </p>
+                            </div>
+                        )}
+
                         <div className="space-y-1">
                             <label className="block text-[11px] font-semibold text-slate-600">
                                 Jumlah Kolom

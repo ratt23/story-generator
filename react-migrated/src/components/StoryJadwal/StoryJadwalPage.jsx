@@ -50,6 +50,7 @@ export const StoryJadwalPage = () => {
         headerOffsetY: 56, // -120 to 200 px
         tableOffsetY: 98, // -150 to 250 px
         tableScale: 100, // 60 - 120 %
+        compactSplitRatio: null, // null = otomatis pintar, atau angka 25..75 (% lebar kolom kiri)
         customMessage: '',
         logoUrl: '',
         theme: 'white-dots'
@@ -389,10 +390,13 @@ export const StoryJadwalPage = () => {
             cloned.style.width = `${targetWidth}px`;
             cloned.style.height = `${targetHeight}px`;
 
-            // Remove interactive selection outline from exported PNG
+            // Remove interactive selection outline & editor-only handles from exported PNG
             cloned.querySelectorAll('[data-editable-box]').forEach((node) => {
                 node.style.outline = 'none';
                 node.style.outlineOffset = '0px';
+            });
+            cloned.querySelectorAll('[data-export-ignore]').forEach((node) => {
+                node.remove();
             });
 
             exportWrapper.appendChild(cloned);
@@ -623,6 +627,9 @@ export const StoryJadwalPage = () => {
                                 onOverflowDetected={handleOverflowDetected}
                                 selectedElement={selectedElement}
                                 onSelectElement={handleCanvasElementSelect}
+                                onCompactSplitChange={(ratio) =>
+                                    handleUpdateConfig({ compactSplitRatio: ratio })
+                                }
                             />
                         </div>
                     </div>
