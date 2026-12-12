@@ -209,6 +209,7 @@ export const StoryUpdateCanvas = ({
         config.effectiveDate,
         config.footerNote,
         config.showNewBadge,
+        config.showPhoto,
         config.photoStyle
     ]);
 
@@ -514,18 +515,20 @@ export const StoryUpdateCanvas = ({
                                         ...theme.cardStyle
                                     }}
                                 >
-                                    {/* Top Row (for 2-col) or Left Avatar (for 1-col) */}
+                                    {/* Top Row (for 2-col) or Optional Left Avatar (for 1-col) */}
                                     {cols === 2 ? (
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                                            <UpdateDoctorAvatar
-                                                src={doc.image_url}
-                                                name={doc.name}
-                                                size={avatarSize}
-                                                photoStyle={config.photoStyle}
-                                                borderColor={theme.avatarBorder}
-                                                bgColor={theme.avatarBg}
-                                                textColor={theme.avatarText}
-                                            />
+                                            {config.showPhoto && (
+                                                <UpdateDoctorAvatar
+                                                    src={doc.image_url}
+                                                    name={doc.name}
+                                                    size={avatarSize}
+                                                    photoStyle={config.photoStyle}
+                                                    borderColor={theme.avatarBorder}
+                                                    bgColor={theme.avatarBg}
+                                                    textColor={theme.avatarText}
+                                                />
+                                            )}
                                             <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                                     <span
@@ -592,7 +595,7 @@ export const StoryUpdateCanvas = ({
                                                 )}
                                             </div>
                                         </div>
-                                    ) : (
+                                    ) : config.showPhoto ? (
                                         <UpdateDoctorAvatar
                                             src={doc.image_url}
                                             name={doc.name}
@@ -602,7 +605,7 @@ export const StoryUpdateCanvas = ({
                                             bgColor={theme.avatarBg}
                                             textColor={theme.avatarText}
                                         />
-                                    )}
+                                    ) : null}
 
                                     {/* Doctor Details & Weekly Schedule */}
                                     <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>

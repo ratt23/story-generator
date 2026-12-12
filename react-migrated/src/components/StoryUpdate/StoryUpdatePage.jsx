@@ -42,6 +42,7 @@ export const StoryUpdatePage = () => {
         announcementText: '',
         footerNote: 'Informasi & Reservasi: Aplikasi MySiloam / Call Center 1-500-181',
         showNewBadge: true,
+        showPhoto: false,
         headerFontScale: 100,
         headerOffsetX: 0,
         headerOffsetY: 0,

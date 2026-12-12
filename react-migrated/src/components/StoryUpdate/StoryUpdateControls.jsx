@@ -445,30 +445,45 @@ export const StoryUpdateControls = ({
                             </div>
                         </div>
 
-                        {/* Bentuk Foto */}
-                        <div className="space-y-1.5">
-                            <label className="block text-xs font-semibold text-slate-700">Bentuk Foto Dokter</label>
-                            <div className="grid grid-cols-3 gap-1.5">
-                                {[
-                                    { id: 'circle', label: 'Bulat' },
-                                    { id: 'rounded', label: 'Kotak' },
-                                    { id: 'arch', label: 'Arch' }
-                                ].map((opt) => (
-                                    <button
-                                        key={opt.id}
-                                        type="button"
-                                        onClick={() => onUpdateConfig({ photoStyle: opt.id })}
-                                        className={`px-2 py-1.5 text-xs font-bold rounded-md border text-center transition-colors ${
-                                            config.photoStyle === opt.id
-                                                ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
-                                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                                        }`}
-                                    >
-                                        {opt.label}
-                                    </button>
-                                ))}
+                        {/* Toggle Foto Dokter */}
+                        <label className="flex items-center gap-2 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={Boolean(config.showPhoto)}
+                                onChange={(e) => onUpdateConfig({ showPhoto: e.target.checked })}
+                                className="h-4 w-4 rounded border-slate-300 text-[#1e3a8a] focus:ring-[#1e3a8a]"
+                            />
+                            <span className="text-xs font-semibold text-slate-700">
+                                Tampilkan foto dokter
+                            </span>
+                        </label>
+
+                        {/* Bentuk Foto (hanya jika foto aktif) */}
+                        {config.showPhoto && (
+                            <div className="space-y-1.5">
+                                <label className="block text-xs font-semibold text-slate-700">Bentuk Foto Dokter</label>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                    {[
+                                        { id: 'circle', label: 'Bulat' },
+                                        { id: 'rounded', label: 'Kotak' },
+                                        { id: 'arch', label: 'Arch' }
+                                    ].map((opt) => (
+                                        <button
+                                            key={opt.id}
+                                            type="button"
+                                            onClick={() => onUpdateConfig({ photoStyle: opt.id })}
+                                            className={`px-2 py-1.5 text-xs font-bold rounded-md border text-center transition-colors ${
+                                                config.photoStyle === opt.id
+                                                    ? 'bg-[#1e3a8a] text-white border-[#1e3a8a]'
+                                                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                                            }`}
+                                        >
+                                            {opt.label}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
 
                         {/* Toggle Badge NEW */}
                         <label className="flex items-center gap-2 cursor-pointer select-none">
