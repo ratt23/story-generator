@@ -120,7 +120,9 @@ export const StoryUpdateCanvas = ({
             : Number(config.columnMode);
 
     const fontScale = (config.fontScale || 100) / 100;
+    const tableScale = (config.tableScale || 100) / 100;
     const headerFontScale = (config.headerFontScale || 100) / 100;
+    const footerFontScale = (config.footerFontScale || 100) / 100;
     const headerOffsetX = Number(config.headerOffsetX) || 0;
     const headerOffsetY = Number(config.headerOffsetY) || 0;
     const contentOffsetY = Number(config.contentOffsetY) || 0;
@@ -201,6 +203,7 @@ export const StoryUpdateCanvas = ({
         cols,
         config.format,
         config.fontScale,
+        config.tableScale,
         config.headerFontScale,
         config.headerOffsetY,
         config.contentOffsetY,
@@ -208,23 +211,25 @@ export const StoryUpdateCanvas = ({
         config.announcementText,
         config.effectiveDate,
         config.footerNote,
+        config.footerFontScale,
         config.showNewBadge,
         config.showPhoto,
         config.photoStyle
     ]);
 
-    const baseAvatar = cols === 2 ? (isSquare ? 68 : 82) : count <= 2 ? 128 : count <= 4 ? 104 : 84;
+    const baseAvatar = cols === 2 ? (isSquare ? 56 : 64) : count <= 2 ? 84 : count <= 4 ? 72 : 62;
     const baseName = cols === 2 ? (isSquare ? 20 : 23) : count <= 2 ? 32 : count <= 4 ? 27 : 23;
     const baseSpec = cols === 2 ? (isSquare ? 15 : 17) : count <= 2 ? 22 : count <= 4 ? 19 : 17;
     const baseTime = cols === 2 ? (isSquare ? 14.5 : 16.5) : count <= 2 ? 22 : count <= 4 ? 19 : 16.5;
 
-    const avatarSize = Math.max(46, Math.round(baseAvatar * effectiveScale));
-    const namePx = Math.max(14, baseName * effectiveScale);
-    const specPx = Math.max(11.5, baseSpec * effectiveScale);
-    const timePx = Math.max(11.5, baseTime * effectiveScale);
-    const cardPadY = Math.max(12, Math.round((cols === 2 ? 16 : 22) * effectiveScale));
-    const cardPadX = Math.max(14, Math.round((cols === 2 ? 18 : 26) * effectiveScale));
-    const gridGap = Math.max(10, Math.round((cols === 2 ? 14 : 18) * effectiveScale));
+    const avatarSize = Math.max(32, Math.round(baseAvatar * effectiveScale));
+    const namePx = Math.max(11, baseName * effectiveScale);
+    const specPx = Math.max(9.5, baseSpec * effectiveScale);
+    const timePx = Math.max(9.5, baseTime * effectiveScale);
+    const cardPadY = Math.max(6, Math.round((cols === 2 ? 14 : 18) * effectiveScale));
+    const cardPadX = Math.max(10, Math.round((cols === 2 ? 16 : 22) * effectiveScale));
+    const gridGap = Math.max(6, Math.round((cols === 2 ? 12 : 14) * effectiveScale));
+    const cardRadius = Math.max(12, Math.round(20 * Math.min(1, effectiveScale)));
 
     const padX = isSquare ? 40 : 44;
     const padY = isSquare ? 32 : isPortrait ? 38 : 44;
@@ -492,7 +497,8 @@ export const StoryUpdateCanvas = ({
                             display: 'grid',
                             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
                             gap: `${gridGap}px`,
-                            width: '100%'
+                            width: `${Math.round(tableScale * 100)}%`,
+                            margin: '0 auto'
                         }}
                     >
                         {doctors.map((doc) => {
@@ -503,187 +509,105 @@ export const StoryUpdateCanvas = ({
                                 <div
                                     key={doc.id}
                                     style={{
-                                        borderRadius: '20px',
+                                        borderRadius: `${cardRadius}px`,
                                         padding: `${cardPadY}px ${cardPadX}px`,
                                         boxSizing: 'border-box',
                                         display: 'flex',
-                                        flexDirection: cols === 2 ? 'column' : 'row',
-                                        alignItems: cols === 2 ? 'stretch' : 'center',
-                                        gap: `${Math.max(12, Math.round(18 * effectiveScale))}px`,
+                                        flexDirection: 'column',
+                                        alignItems: 'stretch',
+                                        gap: `${Math.max(5, Math.round(9 * effectiveScale))}px`,
                                         position: 'relative',
                                         overflow: 'hidden',
                                         ...theme.cardStyle
                                     }}
                                 >
-                                    {/* Top Row (for 2-col) or Optional Left Avatar (for 1-col) */}
-                                    {cols === 2 ? (
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                                            {config.showPhoto && (
-                                                <UpdateDoctorAvatar
-                                                    src={doc.image_url}
-                                                    name={doc.name}
-                                                    size={avatarSize}
-                                                    photoStyle={config.photoStyle}
-                                                    borderColor={theme.avatarBorder}
-                                                    bgColor={theme.avatarBg}
-                                                    textColor={theme.avatarText}
-                                                />
-                                            )}
-                                            <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                                    <span
-                                                        style={{
-                                                            fontFamily: FONT_HEADING,
-                                                            fontWeight: 800,
-                                                            fontSize: `${specPx.toFixed(1)}px`,
-                                                            color: theme.groupHeaderColor,
-                                                            textTransform: 'uppercase',
-                                                            letterSpacing: '0.02em',
-                                                            lineHeight: 1.15
-                                                        }}
-                                                    >
-                                                        {doc.specialty}
-                                                    </span>
-                                                    {config.showNewBadge && doc.isNew && (
-                                                        <span
-                                                            style={{
-                                                                backgroundColor: '#EF4444',
-                                                                color: '#ffffff',
-                                                                fontFamily: FONT_HEADING,
-                                                                fontWeight: 800,
-                                                                fontSize: `${Math.max(10, specPx * 0.72).toFixed(1)}px`,
-                                                                padding: '2px 8px',
-                                                                borderRadius: '9999px',
-                                                                letterSpacing: '0.05em',
-                                                                lineHeight: 1.2
-                                                            }}
-                                                        >
-                                                            NEW
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div
+                                    {/* Header Row: Avatar beside Specialty + Doctor Name */}
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: `${Math.max(10, Math.round(14 * effectiveScale))}px` }}>
+                                        {config.showPhoto && (
+                                            <UpdateDoctorAvatar
+                                                src={doc.image_url}
+                                                name={doc.name}
+                                                size={avatarSize}
+                                                photoStyle={config.photoStyle}
+                                                borderColor={theme.avatarBorder}
+                                                bgColor={theme.avatarBg}
+                                                textColor={theme.avatarText}
+                                            />
+                                        )}
+                                        <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                                <span
                                                     style={{
                                                         fontFamily: FONT_HEADING,
                                                         fontWeight: 800,
-                                                        fontSize: `${namePx.toFixed(1)}px`,
-                                                        color: theme.nameColor,
-                                                        lineHeight: 1.2,
-                                                        marginTop: '3px',
-                                                        wordBreak: 'break-word'
+                                                        fontSize: `${specPx.toFixed(1)}px`,
+                                                        color: theme.groupHeaderColor,
+                                                        textTransform: 'uppercase',
+                                                        letterSpacing: '0.03em',
+                                                        lineHeight: 1.15
                                                     }}
                                                 >
-                                                    {doc.name}
-                                                </div>
-                                                {locationNote && (
-                                                    <div
+                                                    {doc.specialty}
+                                                </span>
+                                                {config.showNewBadge && doc.isNew && (
+                                                    <span
                                                         style={{
-                                                            display: 'inline-flex',
-                                                            alignItems: 'center',
-                                                            marginTop: '5px',
+                                                            backgroundColor: '#EF4444',
+                                                            color: '#ffffff',
+                                                            fontFamily: FONT_HEADING,
+                                                            fontWeight: 800,
+                                                            fontSize: `${Math.max(10, specPx * 0.72).toFixed(1)}px`,
+                                                            padding: '2px 9px',
+                                                            borderRadius: '9999px',
+                                                            letterSpacing: '0.05em',
+                                                            lineHeight: 1.2
+                                                        }}
+                                                    >
+                                                        NEW
+                                                    </span>
+                                                )}
+                                                {locationNote && (
+                                                    <span
+                                                        style={{
                                                             backgroundColor: '#FEF3C7',
                                                             color: '#0B3E75',
                                                             fontFamily: FONT_HEADING,
                                                             fontWeight: 800,
-                                                            fontSize: `${Math.max(11, specPx * 0.85).toFixed(1)}px`,
+                                                            fontSize: `${Math.max(11, specPx * 0.82).toFixed(1)}px`,
                                                             padding: '2px 10px',
-                                                            borderRadius: '9999px'
+                                                            borderRadius: '9999px',
+                                                            lineHeight: 1.2
                                                         }}
                                                     >
                                                         📍 {locationNote}
-                                                    </div>
+                                                    </span>
                                                 )}
                                             </div>
+                                            <div
+                                                style={{
+                                                    fontFamily: FONT_HEADING,
+                                                    fontWeight: 800,
+                                                    fontSize: `${namePx.toFixed(1)}px`,
+                                                    color: theme.nameColor,
+                                                    lineHeight: 1.18,
+                                                    marginTop: '3px',
+                                                    wordBreak: 'break-word'
+                                                }}
+                                            >
+                                                {doc.name}
+                                            </div>
                                         </div>
-                                    ) : config.showPhoto ? (
-                                        <UpdateDoctorAvatar
-                                            src={doc.image_url}
-                                            name={doc.name}
-                                            size={avatarSize}
-                                            photoStyle={config.photoStyle}
-                                            borderColor={theme.avatarBorder}
-                                            bgColor={theme.avatarBg}
-                                            textColor={theme.avatarText}
-                                        />
-                                    ) : null}
+                                    </div>
 
-                                    {/* Doctor Details & Weekly Schedule */}
-                                    <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
-                                        {cols === 1 && (
-                                            <>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                                    <span
-                                                        style={{
-                                                            fontFamily: FONT_HEADING,
-                                                            fontWeight: 800,
-                                                            fontSize: `${specPx.toFixed(1)}px`,
-                                                            color: theme.groupHeaderColor,
-                                                            textTransform: 'uppercase',
-                                                            letterSpacing: '0.03em',
-                                                            lineHeight: 1.15
-                                                        }}
-                                                    >
-                                                        {doc.specialty}
-                                                    </span>
-                                                    {config.showNewBadge && doc.isNew && (
-                                                        <span
-                                                            style={{
-                                                                backgroundColor: '#EF4444',
-                                                                color: '#ffffff',
-                                                                fontFamily: FONT_HEADING,
-                                                                fontWeight: 800,
-                                                                fontSize: `${Math.max(11, specPx * 0.72).toFixed(1)}px`,
-                                                                padding: '3px 10px',
-                                                                borderRadius: '9999px',
-                                                                letterSpacing: '0.06em',
-                                                                lineHeight: 1.15
-                                                            }}
-                                                        >
-                                                            NEW
-                                                        </span>
-                                                    )}
-                                                    {locationNote && (
-                                                        <span
-                                                            style={{
-                                                                backgroundColor: '#FEF3C7',
-                                                                color: '#0B3E75',
-                                                                fontFamily: FONT_HEADING,
-                                                                fontWeight: 800,
-                                                                fontSize: `${Math.max(12, specPx * 0.82).toFixed(1)}px`,
-                                                                padding: '3px 12px',
-                                                                borderRadius: '9999px',
-                                                                lineHeight: 1.15
-                                                            }}
-                                                        >
-                                                            📍 {locationNote}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div
-                                                    style={{
-                                                        fontFamily: FONT_HEADING,
-                                                        fontWeight: 800,
-                                                        fontSize: `${namePx.toFixed(1)}px`,
-                                                        color: theme.nameColor,
-                                                        lineHeight: 1.18,
-                                                        marginTop: '4px',
-                                                        wordBreak: 'break-word'
-                                                    }}
-                                                >
-                                                    {doc.name}
-                                                </div>
-                                            </>
-                                        )}
-
-                                        {/* Weekly Schedule Rows */}
+                                    {/* Full-Width Weekly Schedule Rows */}
+                                    <div style={{ minWidth: 0, width: '100%', textAlign: 'left' }}>
                                         <div
                                             style={{
                                                 display: 'flex',
                                                 flexDirection: 'column',
-                                                gap: `${Math.max(5, Math.round(7 * effectiveScale))}px`,
-                                                marginTop: cols === 1 ? `${Math.max(8, Math.round(12 * effectiveScale))}px` : '2px',
-                                                paddingTop: cols === 2 ? `${Math.max(6, Math.round(8 * effectiveScale))}px` : '0px',
-                                                borderTop: cols === 2 ? `1px solid ${theme.rowDivider}` : 'none'
+                                                gap: `${Math.max(3, Math.round(6 * effectiveScale))}px`,
+                                                paddingTop: `${Math.max(4, Math.round(7 * effectiveScale))}px`,
+                                                borderTop: `1px solid ${theme.rowDivider}`
                                             }}
                                         >
                                             {weeklyEntries.length === 0 ? (
@@ -708,8 +632,8 @@ export const StoryUpdateCanvas = ({
                                                             flexWrap: 'wrap',
                                                             backgroundColor: theme.timeBg,
                                                             border: theme.timeBorder || 'none',
-                                                            borderRadius: '10px',
-                                                            padding: `${Math.max(5, Math.round(7 * effectiveScale))}px ${Math.max(10, Math.round(14 * effectiveScale))}px`
+                                                            borderRadius: `${Math.max(6, Math.round(10 * Math.min(1, effectiveScale)))}px`,
+                                                            padding: `${Math.max(3, Math.round(6 * effectiveScale))}px ${Math.max(8, Math.round(12 * effectiveScale))}px`
                                                         }}
                                                     >
                                                         <span
@@ -807,7 +731,9 @@ export const StoryUpdateCanvas = ({
                         textAlign: 'center',
                         fontFamily: FONT_HEADING,
                         fontWeight: 700,
-                        fontSize: isSquare ? '17px' : '21px',
+                        fontSize: `${Math.round((isSquare ? 17 : 21) * footerFontScale)}px`,
+                        lineHeight: 1.32,
+                        whiteSpace: 'pre-line',
                         color: theme.footerColor,
                         letterSpacing: '0.01em'
                     }}

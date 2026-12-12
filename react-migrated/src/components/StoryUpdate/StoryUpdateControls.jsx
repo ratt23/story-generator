@@ -378,17 +378,52 @@ export const StoryUpdateControls = ({
                             />
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                             <label className="block text-xs font-semibold text-slate-700">
                                 Catatan Footer
                             </label>
-                            <input
-                                type="text"
+                            <textarea
+                                rows={3}
                                 value={config.footerNote}
                                 onChange={(e) => onUpdateConfig({ footerNote: e.target.value })}
                                 placeholder="Informasi & Reservasi: Aplikasi MySiloam / Call Center 1-500-181"
                                 className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]/20 focus:border-[#1e3a8a]"
                             />
+                            <div className="space-y-1 pt-0.5">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-[11px] font-semibold text-slate-600">
+                                        Ukuran Font Catatan Footer
+                                    </label>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-[11px] font-bold text-[#1e3a8a]">
+                                            {config.footerFontScale}%
+                                        </span>
+                                        {config.footerFontScale !== 100 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onUpdateConfig({ footerFontScale: 100 })}
+                                                className="text-[10px] text-slate-500 hover:text-[#1e3a8a] underline"
+                                            >
+                                                Reset
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                                <input
+                                    type="range"
+                                    min={60}
+                                    max={220}
+                                    step={5}
+                                    value={config.footerFontScale}
+                                    onChange={(e) => onUpdateConfig({ footerFontScale: Number(e.target.value) })}
+                                    className="w-full accent-[#1e3a8a]"
+                                />
+                                <div className="flex justify-between text-[10px] text-slate-400">
+                                    <span>60%</span>
+                                    <span>100%</span>
+                                    <span>220%</span>
+                                </div>
+                            </div>
                         </div>
                     </section>
 
@@ -610,21 +645,70 @@ export const StoryUpdateControls = ({
                             />
                         </div>
 
-                        {/* Slider Skala Font */}
+                        {/* Slider Skala Font & Tinggi Kartu */}
                         <div className="space-y-1">
                             <div className="flex items-center justify-between">
                                 <label className="text-xs font-semibold text-slate-700">Ukuran Kartu & Font</label>
-                                <span className="text-xs font-bold text-[#1e3a8a]">{config.fontScale}%</span>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-bold text-[#1e3a8a]">{config.fontScale}%</span>
+                                    {config.fontScale !== 100 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onUpdateConfig({ fontScale: 100 })}
+                                            className="text-[10px] text-slate-500 hover:text-[#1e3a8a] underline"
+                                        >
+                                            Reset
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                             <input
                                 type="range"
-                                min={70}
-                                max={140}
+                                min={45}
+                                max={150}
                                 step={5}
                                 value={config.fontScale}
                                 onChange={(e) => onUpdateConfig({ fontScale: Number(e.target.value) })}
                                 className="w-full accent-[#1e3a8a]"
                             />
+                            <div className="flex justify-between text-[10px] text-slate-400">
+                                <span>45%</span>
+                                <span>100%</span>
+                                <span>150%</span>
+                            </div>
+                        </div>
+
+                        {/* Slider Lebar Tabel */}
+                        <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                                <label className="text-xs font-semibold text-slate-700">Lebar Tabel Kartu</label>
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-bold text-[#1e3a8a]">{config.tableScale}%</span>
+                                    {config.tableScale !== 100 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onUpdateConfig({ tableScale: 100 })}
+                                            className="text-[10px] text-slate-500 hover:text-[#1e3a8a] underline"
+                                        >
+                                            Reset
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                            <input
+                                type="range"
+                                min={55}
+                                max={100}
+                                step={2}
+                                value={config.tableScale}
+                                onChange={(e) => onUpdateConfig({ tableScale: Number(e.target.value) })}
+                                className="w-full accent-[#1e3a8a]"
+                            />
+                            <div className="flex justify-between text-[10px] text-slate-400">
+                                <span>55%</span>
+                                <span>80%</span>
+                                <span>100%</span>
+                            </div>
                         </div>
 
                         {/* Tema Background */}
