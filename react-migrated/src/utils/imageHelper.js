@@ -27,25 +27,52 @@ export const getDoctorInitials = (name) => {
     return parts[0] ? parts[0].slice(0, 2).toUpperCase() : 'DR';
 };
 
-// Convert image URL to Data URL (base64) using fetch & FileReader
-export const convertUrlToDataUrl = async (url) => {
+// Helper to rasterize an already-loaded HTMLImageElement to a PNG data URL as a fallback
+const imageElementToDataUrl = (imgEl) => {
+    try {
+        if (!imgEl || !imgEl.complete || !imgEl.naturalWidth || !imgEl.naturalHeight) return null;
+        const canvas = document.createElement('canvas');
+        canvas.width = imgEl.naturalWidth;
+        canvas.height = imgEl.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(imgEl, 0, 0);
+        return canvas.toDataURL('image/png');
+    } catch {
+        return null;
+    }
+};
+
+// Convert image URL to Data URL (base64) using fetch & FileReader, with same-origin & canvas fallback
+export const convertUrlToDataUrl = async (url, fallbackImgEl = null) => {
     if (!url) return null;
     if (url.startsWith('data:')) return url;
 
     try {
-        const res = await fetch(url, { mode: 'cors' });
+        const resolvedUrl = new URL(url, window.location.origin).href;
+        const isSameOrigin = resolvedUrl.startsWith(window.location.origin);
+        const res = await fetch(
+            resolvedUrl,
+            isSameOrigin ? { credentials: 'same-origin' } : { mode: 'cors' }
+        );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const blob = await res.blob();
-        return new Promise((resolve) => {
+        const dataUrl = await new Promise((resolve) => {
             const reader = new FileReader();
             reader.onloadend = () => resolve(reader.result);
-            reader.onerror = () => resolve(url);
+            reader.onerror = () => resolve(null);
             reader.readAsDataURL(blob);
         });
+        if (dataUrl && typeof dataUrl === 'string' && dataUrl.startsWith('data:')) {
+            return dataUrl;
+        }
     } catch (err) {
-        console.warn('[imageHelper] Could not convert image to data URL:', url, err);
-        return url;
+        console.warn('[imageHelper] Fetch data URL failed, trying canvas fallback:', url, err);
     }
+
+    const canvasFallback = imageElementToDataUrl(fallbackImgEl);
+    if (canvasFallback) return canvasFallback;
+    return url;
 };
 
 // Map of standard days in Indonesian

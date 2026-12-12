@@ -1,6 +1,4 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { toPng } from 'html-to-image';
-import html2canvas from 'html2canvas';
 import { SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useScheduleDoctors, SCHEDULE_DAYS } from '../../hooks/useScheduleDoctors';
 import { splitDoctorsIntoSlides } from '../StoryJadwal/storyJadwalConfig';
@@ -8,7 +6,7 @@ import { A4_DIMENSIONS, getA4SpecialtyPriority } from './jadwalA4Config';
 import { JadwalA4Canvas } from './JadwalA4Canvas';
 import { JadwalA4Controls } from './JadwalA4Controls';
 import { ZoomControls } from '../Preview/ZoomControls';
-import { convertUrlToDataUrl } from '../../utils/imageHelper';
+import { captureElementToPngDataUrl } from '../../utils/exportPngHelper';
 import { downloadPngFile } from '../../utils/downloadHelper';
 
 export const JadwalA4Page = () => {
@@ -196,75 +194,12 @@ export const JadwalA4Page = () => {
         if (!sourceEl) throw new Error('Kanvas A4 tidak ditemukan.');
 
         const dims = A4_DIMENSIONS[config.orientation] || A4_DIMENSIONS.portrait;
-        let exportWrapper = null;
-
-        try {
-            exportWrapper = document.createElement('div');
-            exportWrapper.style.position = 'fixed';
-            exportWrapper.style.left = '-10000px';
-            exportWrapper.style.top = '0';
-            exportWrapper.style.width = `${dims.width}px`;
-            exportWrapper.style.height = `${dims.height}px`;
-            exportWrapper.style.zIndex = '-1';
-            exportWrapper.style.pointerEvents = 'none';
-
-            const cloned = sourceEl.cloneNode(true);
-            cloned.removeAttribute('id');
-            cloned.style.transform = 'none';
-            cloned.style.width = `${dims.width}px`;
-            cloned.style.height = `${dims.height}px`;
-
-            exportWrapper.appendChild(cloned);
-            document.body.appendChild(exportWrapper);
-
-            const imgs = Array.from(cloned.querySelectorAll('img'));
-            await Promise.all(
-                imgs.map(async (img) => {
-                    const src = img.getAttribute('src');
-                    if (src && !src.startsWith('data:')) {
-                        const dataUrl = await convertUrlToDataUrl(src);
-                        if (dataUrl && dataUrl.startsWith('data:')) {
-                            img.src = dataUrl;
-                        }
-                    }
-                    try {
-                        if (img.decode) await img.decode();
-                    } catch {
-                        // ignore decode errors
-                    }
-                })
-            );
-
-            if (document.fonts && document.fonts.ready) {
-                await document.fonts.ready;
-            }
-
-            try {
-                return await toPng(cloned, {
-                    width: dims.width,
-                    height: dims.height,
-                    pixelRatio: 2,
-                    cacheBust: false,
-                    skipAutoScale: true
-                });
-            } catch (err) {
-                console.warn('[JadwalA4Page] html-to-image failed, fallback to html2canvas:', err);
-                const canvas = await html2canvas(cloned, {
-                    width: dims.width,
-                    height: dims.height,
-                    scale: 2,
-                    useCORS: true,
-                    allowTaint: false,
-                    backgroundColor: '#ffffff',
-                    logging: false
-                });
-                return canvas.toDataURL('image/png', 1.0);
-            }
-        } finally {
-            if (exportWrapper && exportWrapper.parentNode) {
-                exportWrapper.parentNode.removeChild(exportWrapper);
-            }
-        }
+        return captureElementToPngDataUrl(sourceEl, {
+            width: dims.width,
+            height: dims.height,
+            pixelRatio: 2,
+            backgroundColor: '#ffffff'
+        });
     };
 
     const handleExportPng = async () => {

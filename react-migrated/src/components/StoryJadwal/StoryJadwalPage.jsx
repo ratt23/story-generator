@@ -1,6 +1,4 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { toPng } from 'html-to-image';
-import html2canvas from 'html2canvas';
 import { SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useScheduleDoctors, getTodayDayName, SCHEDULE_DAYS } from '../../hooks/useScheduleDoctors';
 import { StoryJadwalControls } from './StoryJadwalControls';
@@ -13,7 +11,7 @@ import {
     isGeneralOrMcuSpecialty
 } from './storyJadwalConfig';
 import { ZoomControls } from '../Preview/ZoomControls';
-import { convertUrlToDataUrl } from '../../utils/imageHelper';
+import { captureElementToPngDataUrl } from '../../utils/exportPngHelper';
 import { downloadPngFile } from '../../utils/downloadHelper';
 
 export const StoryJadwalPage = () => {
@@ -366,102 +364,28 @@ export const StoryJadwalPage = () => {
         return dayDoctors.find((d) => d.id === selectedDoctorForEdit) || null;
     }, [dayDoctors, selectedDoctorForEdit]);
 
-    // Helper to capture currently rendered #story-preview at full 1080px resolution
+    // Helper to capture currently rendered #story-preview at full 1080px resolution (mobile & desktop safe)
     const captureCurrentSlidePng = async (slideIdx) => {
         const sourceEl = document.getElementById('story-preview');
         if (!sourceEl) throw new Error('Kanvas preview tidak ditemukan.');
 
-        let exportWrapper = null;
-        try {
-            const { width: targetWidth, height: targetHeight } = getCanvasDimensions(config.format);
+        const { width: targetWidth, height: targetHeight } = getCanvasDimensions(config.format);
+        const dataUrl = await captureElementToPngDataUrl(sourceEl, {
+            width: targetWidth,
+            height: targetHeight,
+            pixelRatio: 1,
+            backgroundColor: null
+        });
 
-            exportWrapper = document.createElement('div');
-            exportWrapper.style.position = 'fixed';
-            exportWrapper.style.left = '-10000px';
-            exportWrapper.style.top = '0';
-            exportWrapper.style.width = `${targetWidth}px`;
-            exportWrapper.style.height = `${targetHeight}px`;
-            exportWrapper.style.zIndex = '-1';
-            exportWrapper.style.pointerEvents = 'none';
-
-            const cloned = sourceEl.cloneNode(true);
-            cloned.removeAttribute('id');
-            cloned.style.transform = 'none';
-            cloned.style.width = `${targetWidth}px`;
-            cloned.style.height = `${targetHeight}px`;
-
-            // Remove interactive selection outline & editor-only handles from exported PNG
-            cloned.querySelectorAll('[data-editable-box]').forEach((node) => {
-                node.style.outline = 'none';
-                node.style.outlineOffset = '0px';
-            });
-            cloned.querySelectorAll('[data-export-ignore]').forEach((node) => {
-                node.remove();
-            });
-
-            exportWrapper.appendChild(cloned);
-            document.body.appendChild(exportWrapper);
-
-            const imgs = Array.from(cloned.querySelectorAll('img'));
-            await Promise.all(
-                imgs.map(async (img) => {
-                    const src = img.getAttribute('src');
-                    if (src && !src.startsWith('data:')) {
-                        const dataUrl = await convertUrlToDataUrl(src);
-                        if (dataUrl && dataUrl.startsWith('data:')) {
-                            img.src = dataUrl;
-                        }
-                    }
-                    try {
-                        if (img.decode) await img.decode();
-                    } catch {
-                        // ignore decode errors on broken/hidden images
-                    }
-                })
-            );
-
-            if (document.fonts && document.fonts.ready) {
-                await document.fonts.ready;
-            }
-
-            let dataUrl = null;
-            try {
-                // Primary: html-to-image uses native browser rendering (exact text/pill alignment)
-                dataUrl = await toPng(cloned, {
-                    width: targetWidth,
-                    height: targetHeight,
-                    pixelRatio: 1,
-                    cacheBust: false,
-                    skipAutoScale: true
-                });
-            } catch (toPngErr) {
-                console.warn('[StoryJadwalPage] html-to-image failed, falling back to html2canvas:', toPngErr);
-                const canvas = await html2canvas(cloned, {
-                    width: targetWidth,
-                    height: targetHeight,
-                    scale: 1,
-                    useCORS: true,
-                    allowTaint: false,
-                    backgroundColor: null,
-                    logging: false
-                });
-                dataUrl = canvas.toDataURL('image/png', 1.0);
-            }
-
-            const slideSuffix =
-                totalSlides > 1
-                    ? `-${config.format === 'a4' ? 'hal' : 'slide'}-${slideIdx + 1}`
-                    : '';
-            const filename =
-                config.format === 'a4'
-                    ? `jadwal-dokter-semua-hari${slideSuffix}-a4.png`
-                    : `story-jadwal-${selectedDay.toLowerCase()}${slideSuffix}-${config.format}.png`;
-            await downloadPngFile(dataUrl, filename);
-        } finally {
-            if (exportWrapper && exportWrapper.parentNode) {
-                exportWrapper.parentNode.removeChild(exportWrapper);
-            }
-        }
+        const slideSuffix =
+            totalSlides > 1
+                ? `-${config.format === 'a4' ? 'hal' : 'slide'}-${slideIdx + 1}`
+                : '';
+        const filename =
+            config.format === 'a4'
+                ? `jadwal-dokter-semua-hari${slideSuffix}-a4.png`
+                : `story-jadwal-${selectedDay.toLowerCase()}${slideSuffix}-${config.format}.png`;
+        await downloadPngFile(dataUrl, filename);
     };
 
     const handleExportPng = async () => {

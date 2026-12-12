@@ -1,10 +1,8 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { toPng } from 'html-to-image';
-import html2canvas from 'html2canvas';
 import { SlidersHorizontal, Type, X } from 'lucide-react';
 import { useScheduleDoctors } from '../../hooks/useScheduleDoctors';
 import { ZoomControls } from '../Preview/ZoomControls';
-import { convertUrlToDataUrl } from '../../utils/imageHelper';
+import { captureElementToPngDataUrl } from '../../utils/exportPngHelper';
 import { downloadPngFile } from '../../utils/downloadHelper';
 import { StoryUpdateControls } from './StoryUpdateControls';
 import { StoryUpdateCanvas } from './StoryUpdateCanvas';
@@ -230,88 +228,20 @@ export const StoryUpdatePage = () => {
         if (!sourceEl) return;
 
         setExporting(true);
-        let exportWrapper = null;
         try {
             const dims = STORY_UPDATE_FORMATS[config.format] || STORY_UPDATE_FORMATS.story;
-
-            exportWrapper = document.createElement('div');
-            exportWrapper.style.position = 'fixed';
-            exportWrapper.style.left = '-10000px';
-            exportWrapper.style.top = '0';
-            exportWrapper.style.width = `${dims.width}px`;
-            exportWrapper.style.height = `${dims.height}px`;
-            exportWrapper.style.zIndex = '-1';
-            exportWrapper.style.pointerEvents = 'none';
-
-            const cloned = sourceEl.cloneNode(true);
-            cloned.removeAttribute('id');
-            cloned.style.transform = 'none';
-            cloned.style.width = `${dims.width}px`;
-            cloned.style.height = `${dims.height}px`;
-
-            cloned.querySelectorAll('[data-editable-box]').forEach((node) => {
-                node.style.outline = 'none';
-                node.style.outlineOffset = '0px';
+            const dataUrl = await captureElementToPngDataUrl(sourceEl, {
+                width: dims.width,
+                height: dims.height,
+                pixelRatio: 1,
+                backgroundColor: null
             });
-            cloned.querySelectorAll('[data-export-ignore]').forEach((node) => {
-                node.remove();
-            });
-
-            exportWrapper.appendChild(cloned);
-            document.body.appendChild(exportWrapper);
-
-            const imgs = Array.from(cloned.querySelectorAll('img'));
-            await Promise.all(
-                imgs.map(async (img) => {
-                    const src = img.getAttribute('src');
-                    if (src && !src.startsWith('data:')) {
-                        const dataUrl = await convertUrlToDataUrl(src);
-                        if (dataUrl && dataUrl.startsWith('data:')) {
-                            img.src = dataUrl;
-                        }
-                    }
-                    try {
-                        if (img.decode) await img.decode();
-                    } catch {
-                        // ignore decode errors
-                    }
-                })
-            );
-
-            if (document.fonts && document.fonts.ready) {
-                await document.fonts.ready;
-            }
-
-            let dataUrl = null;
-            try {
-                dataUrl = await toPng(cloned, {
-                    width: dims.width,
-                    height: dims.height,
-                    pixelRatio: 1,
-                    cacheBust: false,
-                    skipAutoScale: true
-                });
-            } catch {
-                const canvas = await html2canvas(cloned, {
-                    width: dims.width,
-                    height: dims.height,
-                    scale: 1,
-                    useCORS: true,
-                    allowTaint: false,
-                    backgroundColor: null,
-                    logging: false
-                });
-                dataUrl = canvas.toDataURL('image/png', 1.0);
-            }
 
             await downloadPngFile(dataUrl, `pengumuman-update-jadwal-${config.format}.png`);
         } catch (err) {
             console.error('[StoryUpdatePage] Export PNG error:', err);
             alert('Gagal mengekspor PNG. Silakan coba lagi.');
         } finally {
-            if (exportWrapper && exportWrapper.parentNode) {
-                exportWrapper.parentNode.removeChild(exportWrapper);
-            }
             setExporting(false);
         }
     };
