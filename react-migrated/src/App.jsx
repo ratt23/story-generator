@@ -10,6 +10,7 @@ import { WelcomeBoard } from './components/WelcomeBoard/WelcomeBoard';
 import { ExecutiveStoryGenerator } from './components/ExecutiveStory/ExecutiveStoryGenerator';
 import { ExecutiveDailyStoryGenerator } from './components/ExecutiveDailyStory/ExecutiveDailyStoryGenerator';
 import { StoryJadwalPage } from './components/StoryJadwal/StoryJadwalPage';
+import { StoryUpdatePage } from './components/StoryUpdate/StoryUpdatePage';
 import { JadwalA4Page } from './components/JadwalA4/JadwalA4Page';
 import { AdminLayout } from './components/Layout/AdminLayout';
 import { ChangelogPage } from './components/Changelog/ChangelogPage';
@@ -45,6 +46,7 @@ function App() {
         <Routes>
           <Route path="/" element={<StoryLayout />} />
           <Route path="/story-jadwal" element={<StoryJadwalPage />} />
+          <Route path="/story-update" element={<StoryUpdatePage />} />
           <Route path="/jadwal-a4" element={<JadwalA4Page />} />
           <Route path="/executive-schedule" element={<ExecutiveDailyStoryGenerator />} />
           <Route path="/executive-card" element={<ExecutiveStoryGenerator />} />

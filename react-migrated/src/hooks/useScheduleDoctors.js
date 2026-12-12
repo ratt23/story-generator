@@ -193,12 +193,22 @@ export function useScheduleDoctors() {
                 return null;
             };
 
+            const pickLatestTimestamp = (a, b) => {
+                if (!a) return b || null;
+                if (!b) return a || null;
+                const ta = Date.parse(a);
+                const tb = Date.parse(b);
+                if (Number.isNaN(ta)) return b;
+                if (Number.isNaN(tb)) return a;
+                return tb > ta ? b : a;
+            };
+
             const mergedMap = new Map();
 
             const upsertDoctor = (doc, idx, prefix) => {
                 if (!doc) return;
                 const name = (doc.name || doc.nama || '').trim();
-                if (!name) return;
+                if (!name || name === '.' || name === '-') return;
 
                 const key = cleanName(name) || `${prefix}-${idx}`;
                 const slug = createDoctorSlug(name);
@@ -209,6 +219,7 @@ export function useScheduleDoctors() {
 
                 const photo = resolvePhoto(doc);
                 const specialty = (doc.specialty || doc.spesialis || doc.department || 'Dokter Spesialis').trim();
+                const updatedAt = doc.updated_at || doc.updatedAt || doc.modified_at || null;
 
                 if (mergedMap.has(key)) {
                     const existing = mergedMap.get(key);
@@ -222,7 +233,8 @@ export function useScheduleDoctors() {
                         ...existing,
                         specialty: existing.specialty || specialty,
                         image_url: existing.image_url || photo,
-                        schedule: mergedSchedule
+                        schedule: mergedSchedule,
+                        updatedAt: pickLatestTimestamp(existing.updatedAt, updatedAt)
                     });
                 } else {
                     mergedMap.set(key, {
@@ -231,7 +243,8 @@ export function useScheduleDoctors() {
                         name,
                         specialty,
                         image_url: photo,
-                        schedule: finalSchedule
+                        schedule: finalSchedule,
+                        updatedAt
                     });
                 }
             };
@@ -243,7 +256,7 @@ export function useScheduleDoctors() {
             execDocs.forEach((doc, idx) => {
                 if (!doc) return;
                 const name = (doc.name || doc.nama || '').trim();
-                if (!name) return;
+                if (!name || name === '.' || name === '-') return;
 
                 const key = cleanName(name) || `exec-${idx}`;
                 const slug = createDoctorSlug(name);
@@ -263,6 +276,7 @@ export function useScheduleDoctors() {
 
                 const photo = resolvePhoto(doc);
                 const specialty = (doc.specialty || doc.spesialis || doc.department || 'Dokter Spesialis').trim();
+                const updatedAt = doc.updated_at || doc.updatedAt || doc.modified_at || null;
 
                 if (mergedMap.has(key)) {
                     const existing = mergedMap.get(key);
@@ -283,7 +297,8 @@ export function useScheduleDoctors() {
                         ...existing,
                         specialty: existing.specialty || specialty,
                         image_url: existing.image_url || photo,
-                        schedule: mergedSchedule
+                        schedule: mergedSchedule,
+                        updatedAt: pickLatestTimestamp(existing.updatedAt, updatedAt)
                     });
                 } else {
                     mergedMap.set(key, {
@@ -292,7 +307,8 @@ export function useScheduleDoctors() {
                         name,
                         specialty,
                         image_url: photo,
-                        schedule: taggedExecSched
+                        schedule: taggedExecSched,
+                        updatedAt
                     });
                 }
             });
