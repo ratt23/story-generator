@@ -213,7 +213,8 @@ export const StoryUpdateControls = ({
                                 </div>
                             ) : (
                                 filteredDoctors.map((doc) => {
-                                    const checked = selectedDoctorIds.includes(doc.id);
+                                    const orderIdx = selectedDoctorIds.indexOf(doc.id);
+                                    const checked = orderIdx !== -1;
                                     return (
                                         <div
                                             key={doc.id}
@@ -233,6 +234,11 @@ export const StoryUpdateControls = ({
                                                         onClick={() => onToggleDoctor(doc.id)}
                                                         className="flex items-center gap-1.5 flex-wrap cursor-pointer"
                                                     >
+                                                        {checked && (
+                                                            <span className="bg-[#1e3a8a] text-white text-[9px] font-black px-1.5 py-0.5 rounded shrink-0">
+                                                                #{orderIdx + 1}
+                                                            </span>
+                                                        )}
                                                         <span className="text-xs font-bold text-slate-800 leading-snug">
                                                             {doc.name}
                                                         </span>

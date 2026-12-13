@@ -107,9 +107,10 @@ export const StoryUpdatePage = () => {
         });
     }, [annotatedDoctors, filterMode, selectedSpecialty, searchQuery]);
 
+    // Preserve exact check order: first-checked doctor appears first at the top
     const selectedDoctors = useMemo(() => {
-        const idSet = new Set(selectedDoctorIds);
-        return annotatedDoctors.filter((doc) => idSet.has(doc.id));
+        const byId = new Map(annotatedDoctors.map((doc) => [doc.id, doc]));
+        return selectedDoctorIds.map((id) => byId.get(id)).filter(Boolean);
     }, [annotatedDoctors, selectedDoctorIds]);
 
     const handleToggleDoctor = (id) => {
