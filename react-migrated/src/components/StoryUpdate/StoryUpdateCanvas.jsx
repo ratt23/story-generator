@@ -98,6 +98,8 @@ export const StoryUpdateCanvas = ({
     const [autoScale, setAutoScale] = useState(1);
     const [isDraggingHeader, setIsDraggingHeader] = useState(false);
     const [isHoveringHeader, setIsHoveringHeader] = useState(false);
+    const [isDraggingAnnouncement, setIsDraggingAnnouncement] = useState(false);
+    const [isHoveringAnnouncement, setIsHoveringAnnouncement] = useState(false);
     const canvasRef = useRef(null);
     const viewportRef = useRef(null);
     const contentRef = useRef(null);
@@ -123,10 +125,56 @@ export const StoryUpdateCanvas = ({
     const tableScale = (config.tableScale || 100) / 100;
     const headerFontScale = (config.headerFontScale || 100) / 100;
     const footerFontScale = (config.footerFontScale || 100) / 100;
+    const announcementFontScale = (config.announcementFontScale || 100) / 100;
     const headerOffsetX = Number(config.headerOffsetX) || 0;
     const headerOffsetY = Number(config.headerOffsetY) || 0;
+    const announcementOffsetX = Number(config.announcementOffsetX) || 0;
+    const announcementOffsetY = Number(config.announcementOffsetY) || 0;
     const contentOffsetY = Number(config.contentOffsetY) || 0;
     const effectiveScale = autoScale * fontScale;
+
+    const handleAnnouncementPointerDown = (e) => {
+        if (!onHeaderOffsetChange && !onSelectElement) return;
+        e.stopPropagation();
+        e.preventDefault();
+
+        const startClientX = e.clientX;
+        const startClientY = e.clientY;
+        const startX = announcementOffsetX;
+        const startY = announcementOffsetY;
+        let didMove = false;
+
+        const canvasRect = canvasRef.current?.getBoundingClientRect();
+        const pxScale = canvasRect && canvasRect.width ? canvasRect.width / dims.width : 1;
+
+        const handleMove = (ev) => {
+            const dx = ev.clientX - startClientX;
+            const dy = ev.clientY - startClientY;
+            if (!didMove && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+                didMove = true;
+                setIsDraggingAnnouncement(true);
+            }
+            if (didMove && onHeaderOffsetChange) {
+                const nextX = Math.max(-250, Math.min(250, Math.round(startX + dx / pxScale)));
+                const nextY = Math.max(-200, Math.min(200, Math.round(startY + dy / pxScale)));
+                onHeaderOffsetChange({ announcementOffsetX: nextX, announcementOffsetY: nextY });
+            }
+        };
+
+        const handleUp = () => {
+            setIsDraggingAnnouncement(false);
+            window.removeEventListener('pointermove', handleMove);
+            window.removeEventListener('pointerup', handleUp);
+            window.removeEventListener('pointercancel', handleUp);
+            if (!didMove && onSelectElement) {
+                onSelectElement('announcement');
+            }
+        };
+
+        window.addEventListener('pointermove', handleMove);
+        window.addEventListener('pointerup', handleUp);
+        window.addEventListener('pointercancel', handleUp);
+    };
 
     const handleHeaderPointerDown = (e) => {
         if (!onHeaderOffsetChange && !onSelectElement) return;
@@ -209,6 +257,7 @@ export const StoryUpdateCanvas = ({
         config.contentOffsetY,
         config.announcementTitle,
         config.announcementText,
+        config.announcementFontScale,
         config.effectiveDate,
         config.footerNote,
         config.footerFontScale,
@@ -419,59 +468,13 @@ export const StoryUpdateCanvas = ({
                 )}
             </div>
 
-            {/* Announcement Callout Box */}
-            {hasAnnouncement && (
-                <div
-                    style={{
-                        flexShrink: 0,
-                        marginTop: `${contentOffsetY}px`,
-                        marginBottom: isSquare ? '14px' : '20px',
-                        borderRadius: '18px',
-                        padding: isSquare ? '14px 20px' : '18px 26px',
-                        backgroundColor: isLightCanvas ? '#FEF3C7' : 'rgba(254, 243, 199, 0.95)',
-                        border: '2px solid #F59E0B',
-                        color: '#0B3E75',
-                        boxShadow: '0 8px 22px rgba(245, 158, 11, 0.16)',
-                        textAlign: 'left'
-                    }}
-                >
-                    {config.announcementTitle && (
-                        <div
-                            style={{
-                                fontFamily: FONT_HEADING,
-                                fontWeight: 800,
-                                fontSize: isSquare ? '17px' : '20px',
-                                letterSpacing: '0.04em',
-                                textTransform: 'uppercase',
-                                color: '#B45309',
-                                marginBottom: '4px'
-                            }}
-                        >
-                            {config.announcementTitle}
-                        </div>
-                    )}
-                    <div
-                        style={{
-                            fontFamily: FONT_BODY,
-                            fontWeight: 700,
-                            fontSize: isSquare ? '20px' : '24px',
-                            lineHeight: 1.32,
-                            color: '#0F172A',
-                            whiteSpace: 'pre-line'
-                        }}
-                    >
-                        {config.announcementText}
-                    </div>
-                </div>
-            )}
-
             {/* Updated Doctors List Viewport */}
             <div
                 ref={viewportRef}
                 style={{
                     flex: '1 1 auto',
                     minHeight: 0,
-                    marginTop: !hasAnnouncement ? `${contentOffsetY}px` : '0px',
+                    marginTop: `${contentOffsetY}px`,
                     overflow: 'hidden',
                     display: 'flex',
                     flexDirection: 'column',
@@ -599,119 +602,235 @@ export const StoryUpdateCanvas = ({
                                         </div>
                                     </div>
 
-                                    {/* Full-Width Weekly Schedule Rows */}
+                                    {/* Full-Width 3-Column Weekly Schedule Table (Hari | Jadwal Regular | Jadwal Executive) */}
                                     <div style={{ minWidth: 0, width: '100%', textAlign: 'left' }}>
-                                        <div
-                                            style={{
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: `${Math.max(3, Math.round(6 * effectiveScale))}px`,
-                                                paddingTop: `${Math.max(4, Math.round(7 * effectiveScale))}px`,
-                                                borderTop: `1px solid ${theme.rowDivider}`
-                                            }}
-                                        >
-                                            {weeklyEntries.length === 0 ? (
+                                        {weeklyEntries.length === 0 ? (
+                                            <div
+                                                style={{
+                                                    fontSize: `${timePx.toFixed(1)}px`,
+                                                    color: theme.timeColor,
+                                                    opacity: 0.75,
+                                                    paddingTop: `${Math.max(4, Math.round(7 * effectiveScale))}px`,
+                                                    borderTop: `1px solid ${theme.rowDivider}`
+                                                }}
+                                            >
+                                                Jadwal belum tersedia
+                                            </div>
+                                        ) : (
+                                            <div
+                                                style={{
+                                                    width: '100%',
+                                                    borderRadius: `${Math.max(8, Math.round(12 * Math.min(1, effectiveScale)))}px`,
+                                                    overflow: 'hidden',
+                                                    border: `1px solid ${theme.rowDivider}`
+                                                }}
+                                            >
+                                                {/* 3-Column Table Header (clean white bar distinct from blue rows) */}
                                                 <div
                                                     style={{
-                                                        fontSize: `${timePx.toFixed(1)}px`,
-                                                        color: theme.timeColor,
-                                                        opacity: 0.75
+                                                        display: 'grid',
+                                                        gridTemplateColumns: '22% 39% 39%',
+                                                        backgroundColor: '#FFFFFF',
+                                                        borderBottom: `1.5px solid ${theme.rowDivider}`
                                                     }}
                                                 >
-                                                    Jadwal belum tersedia
-                                                </div>
-                                            ) : (
-                                                weeklyEntries.map((entry, eIdx) => (
                                                     <div
-                                                        key={eIdx}
                                                         style={{
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'space-between',
-                                                            gap: '10px',
-                                                            flexWrap: 'wrap',
-                                                            backgroundColor: theme.timeBg,
-                                                            border: theme.timeBorder || 'none',
-                                                            borderRadius: `${Math.max(6, Math.round(10 * Math.min(1, effectiveScale)))}px`,
-                                                            padding: `${Math.max(3, Math.round(6 * effectiveScale))}px ${Math.max(8, Math.round(12 * effectiveScale))}px`
+                                                            padding: `${Math.max(5, Math.round(7 * effectiveScale))}px ${Math.max(8, Math.round(12 * effectiveScale))}px`,
+                                                            fontFamily: FONT_HEADING,
+                                                            fontWeight: 800,
+                                                            fontSize: `${Math.max(9, timePx * 0.84).toFixed(1)}px`,
+                                                            color: '#0B3E75',
+                                                            letterSpacing: '0.04em',
+                                                            textTransform: 'uppercase',
+                                                            textAlign: 'left'
                                                         }}
                                                     >
-                                                        <span
-                                                            style={{
-                                                                fontFamily: FONT_HEADING,
-                                                                fontWeight: 800,
-                                                                fontSize: `${timePx.toFixed(1)}px`,
-                                                                color: theme.groupHeaderColor,
-                                                                whiteSpace: 'nowrap'
-                                                            }}
-                                                        >
-                                                            {entry.dayLabel}
-                                                        </span>
-                                                        <div
-                                                            style={{
-                                                                display: 'flex',
-                                                                flexWrap: 'wrap',
-                                                                justifyContent: 'flex-end',
-                                                                alignItems: 'center',
-                                                                gap: '6px'
-                                                            }}
-                                                        >
-                                                            {entry.slots.map((slot, sIdx) => {
-                                                                const isExec =
-                                                                    Boolean(slot.execLabel) ||
-                                                                    slot.time.toLowerCase().includes('executive');
-                                                                const hasTz = /\b(wit|wib|wita)\b/i.test(slot.time);
-                                                                const formattedTime = hasTz
-                                                                    ? slot.time
-                                                                    : `${slot.time} WIT`;
+                                                        Hari
+                                                    </div>
+                                                    <div
+                                                        style={{
+                                                            padding: `${Math.max(5, Math.round(7 * effectiveScale))}px ${Math.max(6, Math.round(10 * effectiveScale))}px`,
+                                                            borderLeft: '1px solid #CBD5E1',
+                                                            fontFamily: FONT_HEADING,
+                                                            fontWeight: 800,
+                                                            fontSize: `${Math.max(9, timePx * 0.84).toFixed(1)}px`,
+                                                            color: '#0B3E75',
+                                                            letterSpacing: '0.04em',
+                                                            textTransform: 'uppercase',
+                                                            textAlign: 'center'
+                                                        }}
+                                                    >
+                                                        Jadwal Regular
+                                                    </div>
+                                                    <div
+                                                        style={{
+                                                            padding: `${Math.max(5, Math.round(7 * effectiveScale))}px ${Math.max(6, Math.round(10 * effectiveScale))}px`,
+                                                            borderLeft: '1px solid #CBD5E1',
+                                                            fontFamily: FONT_HEADING,
+                                                            fontWeight: 800,
+                                                            fontSize: `${Math.max(9, timePx * 0.84).toFixed(1)}px`,
+                                                            color: '#0B3E75',
+                                                            letterSpacing: '0.04em',
+                                                            textTransform: 'uppercase',
+                                                            textAlign: 'center'
+                                                        }}
+                                                    >
+                                                        Jadwal Executive
+                                                    </div>
+                                                </div>
 
-                                                                if (isExec) {
-                                                                    return (
+                                                {/* 3-Column Table Rows */}
+                                                {weeklyEntries.map((entry, eIdx) => {
+                                                    const regularSlots = [];
+                                                    const executiveSlots = [];
+                                                    entry.slots.forEach((slot) => {
+                                                        const isExec =
+                                                            Boolean(slot.execLabel) ||
+                                                            slot.time.toLowerCase().includes('executive');
+                                                        const cleanTime = slot.time
+                                                            .replace(/\s*\([^)]*executive[^)]*\)/gi, '')
+                                                            .trim();
+                                                        const hasTz = /\b(wit|wib|wita)\b/i.test(cleanTime);
+                                                        const formattedTime = hasTz
+                                                            ? cleanTime
+                                                            : `${cleanTime} WIT`;
+
+                                                        if (isExec) {
+                                                            executiveSlots.push(formattedTime);
+                                                        } else {
+                                                            regularSlots.push(formattedTime);
+                                                        }
+                                                    });
+
+                                                    const rowBg =
+                                                        eIdx % 2 === 0
+                                                            ? theme.timeBg
+                                                            : config.theme === 'solid-white'
+                                                              ? '#ffffff'
+                                                              : 'rgba(255, 255, 255, 0.07)';
+
+                                                    return (
+                                                        <div
+                                                            key={eIdx}
+                                                            style={{
+                                                                display: 'grid',
+                                                                gridTemplateColumns: '22% 39% 39%',
+                                                                alignItems: 'center',
+                                                                backgroundColor: rowBg,
+                                                                borderTop: eIdx > 0 ? `1px solid ${theme.rowDivider}` : 'none'
+                                                            }}
+                                                        >
+                                                            {/* Col 1: Hari */}
+                                                            <div
+                                                                style={{
+                                                                    padding: `${Math.max(4, Math.round(6 * effectiveScale))}px ${Math.max(8, Math.round(12 * effectiveScale))}px`,
+                                                                    fontFamily: FONT_HEADING,
+                                                                    fontWeight: 800,
+                                                                    fontSize: `${timePx.toFixed(1)}px`,
+                                                                    color: theme.groupHeaderColor,
+                                                                    whiteSpace: 'nowrap',
+                                                                    textAlign: 'left'
+                                                                }}
+                                                            >
+                                                                {entry.dayLabel}
+                                                            </div>
+
+                                                            {/* Col 2: Jadwal Regular */}
+                                                            <div
+                                                                style={{
+                                                                    padding: `${Math.max(4, Math.round(6 * effectiveScale))}px ${Math.max(6, Math.round(10 * effectiveScale))}px`,
+                                                                    borderLeft: `1px solid ${theme.rowDivider}`,
+                                                                    display: 'flex',
+                                                                    flexWrap: 'wrap',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'center',
+                                                                    gap: '4px 8px',
+                                                                    height: '100%',
+                                                                    boxSizing: 'border-box'
+                                                                }}
+                                                            >
+                                                                {regularSlots.length > 0 ? (
+                                                                    regularSlots.map((t, sIdx) => (
+                                                                        <span
+                                                                            key={sIdx}
+                                                                            style={{
+                                                                                fontWeight: 700,
+                                                                                fontSize: `${timePx.toFixed(1)}px`,
+                                                                                color: theme.timeColor,
+                                                                                whiteSpace: 'nowrap'
+                                                                            }}
+                                                                        >
+                                                                            {t}
+                                                                            {sIdx < regularSlots.length - 1 ? ' ·' : ''}
+                                                                        </span>
+                                                                    ))
+                                                                ) : (
+                                                                    <span
+                                                                        style={{
+                                                                            fontWeight: 600,
+                                                                            fontSize: `${timePx.toFixed(1)}px`,
+                                                                            color: theme.timeColor,
+                                                                            opacity: 0.4
+                                                                        }}
+                                                                    >
+                                                                        —
+                                                                    </span>
+                                                                )}
+                                                            </div>
+
+                                                            {/* Col 3: Jadwal Executive */}
+                                                            <div
+                                                                style={{
+                                                                    padding: `${Math.max(4, Math.round(6 * effectiveScale))}px ${Math.max(6, Math.round(10 * effectiveScale))}px`,
+                                                                    borderLeft: `1px solid ${theme.rowDivider}`,
+                                                                    display: 'flex',
+                                                                    flexWrap: 'wrap',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'center',
+                                                                    gap: '4px',
+                                                                    height: '100%',
+                                                                    boxSizing: 'border-box'
+                                                                }}
+                                                            >
+                                                                {executiveSlots.length > 0 ? (
+                                                                    executiveSlots.map((t, sIdx) => (
                                                                         <span
                                                                             key={sIdx}
                                                                             style={{
                                                                                 display: 'inline-flex',
                                                                                 alignItems: 'center',
-                                                                                gap: '4px',
                                                                                 backgroundColor: theme.execTimeBg || '#FEF3C7',
                                                                                 border: theme.execTimeBorder || '1px solid #FDE68A',
                                                                                 color: theme.execTimeColor || '#0B3E75',
                                                                                 borderRadius: '6px',
-                                                                                padding: '2px 8px',
+                                                                                padding: `${Math.max(1.5, Math.round(2.5 * effectiveScale))}px ${Math.max(6, Math.round(8 * effectiveScale))}px`,
                                                                                 fontWeight: 700,
-                                                                                fontSize: `${Math.max(10.5, timePx * 0.9).toFixed(1)}px`,
+                                                                                fontSize: `${Math.max(10, timePx * 0.92).toFixed(1)}px`,
                                                                                 whiteSpace: 'nowrap'
                                                                             }}
                                                                         >
-                                                                            <span>{formattedTime}</span>
-                                                                            {slot.execLabel && (
-                                                                                <span style={{ fontStyle: 'italic', fontWeight: 600 }}>
-                                                                                    {slot.execLabel}
-                                                                                </span>
-                                                                            )}
+                                                                            {t}
                                                                         </span>
-                                                                    );
-                                                                }
-                                                                return (
+                                                                    ))
+                                                                ) : (
                                                                     <span
-                                                                        key={sIdx}
                                                                         style={{
-                                                                            fontWeight: 700,
+                                                                            fontWeight: 600,
                                                                             fontSize: `${timePx.toFixed(1)}px`,
                                                                             color: theme.timeColor,
-                                                                            whiteSpace: 'nowrap'
+                                                                            opacity: 0.4
                                                                         }}
                                                                     >
-                                                                        {formattedTime}
-                                                                        {sIdx < entry.slots.length - 1 ? ' ·' : ''}
+                                                                        —
                                                                     </span>
-                                                                );
-                                                            })}
+                                                                )}
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                ))
-                                            )}
-                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             );
@@ -719,6 +838,106 @@ export const StoryUpdateCanvas = ({
                     </div>
                 )}
             </div>
+
+            {/* Announcement Callout Box (Bottom, above Footer — Draggable & Click-to-Edit) */}
+            {hasAnnouncement && (
+                <div
+                    data-editable-box="announcement"
+                    onPointerDown={handleAnnouncementPointerDown}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        if (onHeaderOffsetChange) {
+                            onHeaderOffsetChange({ announcementOffsetX: 0, announcementOffsetY: 0 });
+                        }
+                    }}
+                    onMouseEnter={() => setIsHoveringAnnouncement(true)}
+                    onMouseLeave={() => setIsHoveringAnnouncement(false)}
+                    title="Klik untuk edit teks/font pengumuman, atau geser untuk pindah posisi (klik 2x untuk reset)"
+                    style={{
+                        flexShrink: 0,
+                        position: 'relative',
+                        zIndex: 4,
+                        marginTop: isSquare ? '14px' : '18px',
+                        transform: `translate(${announcementOffsetX}px, ${announcementOffsetY}px)`,
+                        borderRadius: '18px',
+                        padding: isSquare ? '14px 20px' : '18px 26px',
+                        backgroundColor: isLightCanvas ? '#FEF3C7' : 'rgba(254, 243, 199, 0.95)',
+                        border: '2px solid #F59E0B',
+                        color: '#0B3E75',
+                        boxShadow: '0 8px 22px rgba(245, 158, 11, 0.16)',
+                        textAlign: 'left',
+                        cursor: isDraggingAnnouncement
+                            ? 'grabbing'
+                            : onHeaderOffsetChange
+                              ? 'grab'
+                              : 'default',
+                        userSelect: 'none',
+                        touchAction: 'none',
+                        outline:
+                            selectedElement === 'announcement' || isDraggingAnnouncement
+                                ? '4px dashed #3b82f6'
+                                : isHoveringAnnouncement && onHeaderOffsetChange
+                                  ? '3px dashed rgba(59, 130, 246, 0.55)'
+                                  : 'none',
+                        outlineOffset: '6px'
+                    }}
+                >
+                    {(isHoveringAnnouncement || isDraggingAnnouncement) && onHeaderOffsetChange && (
+                        <div
+                            data-export-ignore="true"
+                            style={{
+                                position: 'absolute',
+                                top: '-32px',
+                                left: '50%',
+                                transform: 'translateX(-50%)',
+                                backgroundColor: '#1e3a8a',
+                                color: '#ffffff',
+                                padding: '4px 12px',
+                                borderRadius: '9999px',
+                                fontSize: '14px',
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                pointerEvents: 'none',
+                                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.25)'
+                            }}
+                        >
+                            {isDraggingAnnouncement
+                                ? `Posisi: X ${announcementOffsetX}px, Y ${announcementOffsetY}px`
+                                : 'Geser posisi pengumuman · Klik untuk edit teks'}
+                        </div>
+                    )}
+
+                    {config.announcementTitle && (
+                        <div
+                            style={{
+                                fontFamily: FONT_HEADING,
+                                fontWeight: 800,
+                                fontSize: `${Math.round((isSquare ? 17 : 20) * announcementFontScale)}px`,
+                                letterSpacing: '0.04em',
+                                textTransform: 'uppercase',
+                                color: '#B45309',
+                                marginBottom: '4px'
+                            }}
+                        >
+                            {config.announcementTitle}
+                        </div>
+                    )}
+                    <div
+                        style={{
+                            fontFamily: FONT_BODY,
+                            fontWeight: 700,
+                            fontSize: `${Math.round((isSquare ? 20 : 24) * announcementFontScale)}px`,
+                            lineHeight: 1.32,
+                            color: '#0F172A',
+                            whiteSpace: 'pre-line'
+                        }}
+                    >
+                        {config.announcementText}
+                    </div>
+                </div>
+            )}
 
             {/* Footer */}
             {config.footerNote && (

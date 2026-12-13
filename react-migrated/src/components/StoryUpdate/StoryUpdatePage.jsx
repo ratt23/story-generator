@@ -44,6 +44,9 @@ export const StoryUpdatePage = () => {
         headerFontScale: 100,
         headerOffsetX: 0,
         headerOffsetY: 0,
+        announcementFontScale: 100,
+        announcementOffsetX: 0,
+        announcementOffsetY: 0,
         contentOffsetY: 0,
         fontScale: 100,
         tableScale: 100,
@@ -392,6 +395,135 @@ export const StoryUpdatePage = () => {
                                         className="w-full py-1.5 text-[11px] font-bold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700"
                                     >
                                         Reset Posisi & Ukuran Header
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Floating Quick Edit Announcement Panel */}
+                    {selectedElement === 'announcement' && (
+                        <div
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onWheel={(e) => e.stopPropagation()}
+                            className="absolute top-4 right-4 z-30 w-80 max-w-[calc(100%-2rem)] bg-white/95 backdrop-blur-md rounded-xl shadow-2xl border border-slate-200 overflow-hidden"
+                        >
+                            <div className="flex items-center justify-between px-3.5 py-2.5 bg-amber-50 border-b border-amber-200">
+                                <div className="flex items-center gap-2">
+                                    <Type className="w-4 h-4 text-amber-700" />
+                                    <span className="text-xs font-bold text-slate-800">Edit & Posisi Pengumuman</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedElement(null)}
+                                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-amber-100"
+                                    aria-label="Tutup panel edit pengumuman"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                            <div className="p-3.5 space-y-2.5 max-h-[70vh] overflow-y-auto">
+                                <div className="space-y-1">
+                                    <label className="block text-[11px] font-semibold text-slate-600">
+                                        Judul Kotak Pengumuman
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={config.announcementTitle}
+                                        onChange={(e) => handleUpdateConfig({ announcementTitle: e.target.value })}
+                                        placeholder="INFORMASI PENTING"
+                                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:border-[#1e3a8a]"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <label className="block text-[11px] font-semibold text-slate-600">
+                                        Isi Pengumuman
+                                    </label>
+                                    <textarea
+                                        rows={3}
+                                        value={config.announcementText}
+                                        onChange={(e) => handleUpdateConfig({ announcementText: e.target.value })}
+                                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:border-[#1e3a8a]"
+                                    />
+                                </div>
+                                <div className="space-y-1 pt-1 border-t border-slate-100">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-[11px] font-semibold text-slate-600">
+                                            Ukuran Font Pengumuman
+                                        </label>
+                                        <span className="text-[11px] font-bold text-[#1e3a8a]">
+                                            {config.announcementFontScale}%
+                                        </span>
+                                    </div>
+                                    <input
+                                        type="range"
+                                        min={60}
+                                        max={180}
+                                        step={5}
+                                        value={config.announcementFontScale}
+                                        onChange={(e) =>
+                                            handleUpdateConfig({ announcementFontScale: Number(e.target.value) })
+                                        }
+                                        className="w-full accent-[#1e3a8a]"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-[11px] font-semibold text-slate-600">
+                                            Posisi Atas / Bawah (Y)
+                                        </label>
+                                        <span className="text-[11px] font-bold text-[#1e3a8a]">
+                                            {config.announcementOffsetY}px
+                                        </span>
+                                    </div>
+                                    <input
+                                        type="range"
+                                        min={-200}
+                                        max={200}
+                                        step={2}
+                                        value={config.announcementOffsetY}
+                                        onChange={(e) =>
+                                            handleUpdateConfig({ announcementOffsetY: Number(e.target.value) })
+                                        }
+                                        className="w-full accent-[#1e3a8a]"
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-[11px] font-semibold text-slate-600">
+                                            Posisi Kiri / Kanan (X)
+                                        </label>
+                                        <span className="text-[11px] font-bold text-[#1e3a8a]">
+                                            {config.announcementOffsetX}px
+                                        </span>
+                                    </div>
+                                    <input
+                                        type="range"
+                                        min={-250}
+                                        max={250}
+                                        step={2}
+                                        value={config.announcementOffsetX}
+                                        onChange={(e) =>
+                                            handleUpdateConfig({ announcementOffsetX: Number(e.target.value) })
+                                        }
+                                        className="w-full accent-[#1e3a8a]"
+                                    />
+                                </div>
+                                {(config.announcementOffsetX !== 0 ||
+                                    config.announcementOffsetY !== 0 ||
+                                    config.announcementFontScale !== 100) && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            handleUpdateConfig({
+                                                announcementOffsetX: 0,
+                                                announcementOffsetY: 0,
+                                                announcementFontScale: 100
+                                            })
+                                        }
+                                        className="w-full py-1.5 text-[11px] font-bold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700"
+                                    >
+                                        Reset Posisi & Ukuran Pengumuman
                                     </button>
                                 )}
                             </div>
