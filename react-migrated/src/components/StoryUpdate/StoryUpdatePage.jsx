@@ -133,6 +133,31 @@ export const StoryUpdatePage = () => {
         setSelectedDoctorIds([]);
     };
 
+    const handleMoveDoctorOrder = (docId, direction) => {
+        setSelectedDoctorIds((prev) => {
+            const idx = prev.indexOf(docId);
+            if (idx === -1) return prev;
+            const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+            if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+            const next = [...prev];
+            [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+            return next;
+        });
+    };
+
+    const handleReorderDoctor = (fromId, toId) => {
+        if (!fromId || !toId || fromId === toId) return;
+        setSelectedDoctorIds((prev) => {
+            const fromIdx = prev.indexOf(fromId);
+            const toIdx = prev.indexOf(toId);
+            if (fromIdx === -1 || toIdx === -1) return prev;
+            const next = [...prev];
+            const [moved] = next.splice(fromIdx, 1);
+            next.splice(toIdx, 0, moved);
+            return next;
+        });
+    };
+
     const handleUpdateDoctorNote = (docId, value) => {
         setDoctorNotes((prev) => ({ ...prev, [docId]: value }));
     };
@@ -262,7 +287,10 @@ export const StoryUpdatePage = () => {
                     newDoctorsCount={newDoctors.length}
                     specialties={specialties}
                     selectedDoctorIds={selectedDoctorIds}
+                    selectedDoctors={selectedDoctors}
                     onToggleDoctor={handleToggleDoctor}
+                    onMoveDoctorOrder={handleMoveDoctorOrder}
+                    onReorderDoctor={handleReorderDoctor}
                     onSelectAllVisible={handleSelectAllVisible}
                     onSelectAllNew={handleSelectAllNew}
                     onClearAll={handleClearAll}

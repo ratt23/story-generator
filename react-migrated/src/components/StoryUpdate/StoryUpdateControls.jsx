@@ -1,4 +1,5 @@
-import { Search, Download, Loader2, RefreshCw, CheckSquare, Square, X, Sparkles, MapPin } from 'lucide-react';
+import { useState } from 'react';
+import { Search, Download, Loader2, RefreshCw, CheckSquare, Square, X, Sparkles, MapPin, ArrowUp, ArrowDown, GripVertical } from 'lucide-react';
 import { STORY_JADWAL_THEMES } from '../StoryJadwal/storyJadwalConfig';
 import { STORY_UPDATE_FORMATS, UPDATE_WINDOW_OPTIONS } from './storyUpdateUtils';
 
@@ -10,7 +11,10 @@ export const StoryUpdateControls = ({
     newDoctorsCount,
     specialties,
     selectedDoctorIds,
+    selectedDoctors = [],
     onToggleDoctor,
+    onMoveDoctorOrder,
+    onReorderDoctor,
     onSelectAllVisible,
     onSelectAllNew,
     onClearAll,
@@ -33,6 +37,8 @@ export const StoryUpdateControls = ({
     exporting,
     onExportPng
 }) => {
+    const [draggedDocId, setDraggedDocId] = useState(null);
+    const [dragOverDocId, setDragOverDocId] = useState(null);
     const selectedCount = selectedDoctorIds.length;
 
     return (
@@ -235,9 +241,36 @@ export const StoryUpdateControls = ({
                                                         className="flex items-center gap-1.5 flex-wrap cursor-pointer"
                                                     >
                                                         {checked && (
-                                                            <span className="bg-[#1e3a8a] text-white text-[9px] font-black px-1.5 py-0.5 rounded shrink-0">
-                                                                #{orderIdx + 1}
-                                                            </span>
+                                                            <div
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="inline-flex items-center gap-0.5 shrink-0"
+                                                            >
+                                                                <span className="bg-[#1e3a8a] text-white text-[9px] font-black px-1.5 py-0.5 rounded">
+                                                                    #{orderIdx + 1}
+                                                                </span>
+                                                                {selectedCount > 1 && onMoveDoctorOrder && (
+                                                                    <>
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={orderIdx === 0}
+                                                                            onClick={() => onMoveDoctorOrder(doc.id, 'up')}
+                                                                            className="p-0.5 rounded bg-slate-200 hover:bg-[#1e3a8a] hover:text-white text-slate-700 disabled:opacity-30 transition-colors"
+                                                                            title="Naikkan urutan"
+                                                                        >
+                                                                            <ArrowUp className="w-2.5 h-2.5" />
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={orderIdx === selectedCount - 1}
+                                                                            onClick={() => onMoveDoctorOrder(doc.id, 'down')}
+                                                                            className="p-0.5 rounded bg-slate-200 hover:bg-[#1e3a8a] hover:text-white text-slate-700 disabled:opacity-30 transition-colors"
+                                                                            title="Turunkan urutan"
+                                                                        >
+                                                                            <ArrowDown className="w-2.5 h-2.5" />
+                                                                        </button>
+                                                                    </>
+                                                                )}
+                                                            </div>
                                                         )}
                                                         <span className="text-xs font-bold text-slate-800 leading-snug">
                                                             {doc.name}
@@ -284,6 +317,84 @@ export const StoryUpdateControls = ({
                                 })
                             )}
                         </div>
+
+                        {/* Custom Order List (Drag & Drop + Up/Down) */}
+                        {selectedDoctors.length > 1 && (
+                            <div className="space-y-1.5 pt-1">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[11px] font-bold text-slate-600">
+                                        Urutan Tampil di Story (Geser / ↑↓)
+                                    </span>
+                                    <span className="text-[10px] text-slate-400">
+                                        {selectedDoctors.length} dipilih
+                                    </span>
+                                </div>
+                                <div className="border border-blue-200 rounded-md divide-y divide-blue-100 bg-blue-50/40 max-h-44 overflow-y-auto">
+                                    {selectedDoctors.map((doc, idx) => {
+                                        const isDragOver = dragOverDocId === doc.id && draggedDocId !== doc.id;
+                                        return (
+                                            <div
+                                                key={doc.id}
+                                                draggable
+                                                onDragStart={() => setDraggedDocId(doc.id)}
+                                                onDragOver={(e) => {
+                                                    e.preventDefault();
+                                                    if (dragOverDocId !== doc.id) setDragOverDocId(doc.id);
+                                                }}
+                                                onDragLeave={() => {
+                                                    if (dragOverDocId === doc.id) setDragOverDocId(null);
+                                                }}
+                                                onDrop={(e) => {
+                                                    e.preventDefault();
+                                                    if (draggedDocId && onReorderDoctor) {
+                                                        onReorderDoctor(draggedDocId, doc.id);
+                                                    }
+                                                    setDraggedDocId(null);
+                                                    setDragOverDocId(null);
+                                                }}
+                                                onDragEnd={() => {
+                                                    setDraggedDocId(null);
+                                                    setDragOverDocId(null);
+                                                }}
+                                                className={`flex items-center gap-1.5 px-2 py-1.5 text-xs transition-colors cursor-grab active:cursor-grabbing ${
+                                                    isDragOver
+                                                        ? 'bg-blue-200/70 border-t-2 border-t-[#1e3a8a]'
+                                                        : 'hover:bg-white/80'
+                                                }`}
+                                            >
+                                                <GripVertical className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                                <span className="bg-[#1e3a8a] text-white text-[9px] font-black px-1.5 py-0.5 rounded shrink-0">
+                                                    #{idx + 1}
+                                                </span>
+                                                <span className="flex-1 min-w-0 truncate font-semibold text-slate-800 text-[11px]">
+                                                    {doc.name}
+                                                </span>
+                                                <div className="flex items-center gap-0.5 shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        disabled={idx === 0}
+                                                        onClick={() => onMoveDoctorOrder && onMoveDoctorOrder(doc.id, 'up')}
+                                                        className="p-1 rounded hover:bg-blue-100 text-slate-600 disabled:opacity-30"
+                                                        title="Pindah ke atas"
+                                                    >
+                                                        <ArrowUp className="w-3 h-3" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={idx === selectedDoctors.length - 1}
+                                                        onClick={() => onMoveDoctorOrder && onMoveDoctorOrder(doc.id, 'down')}
+                                                        className="p-1 rounded hover:bg-blue-100 text-slate-600 disabled:opacity-30"
+                                                        title="Pindah ke bawah"
+                                                    >
+                                                        <ArrowDown className="w-3 h-3" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
 
                         <div className="flex items-center justify-between pt-0.5">
                             <span className="text-[10px] text-slate-400">
