@@ -182,14 +182,14 @@ export function buildCompactWeeklyEntries(schedule) {
     });
 
     const formatDayGroup = (dayArr) => {
-        if (dayArr.length === 1) return SHORT_DAY[dayArr[0]] || dayArr[0];
-        if (dayArr.length === 2) return `${SHORT_DAY[dayArr[0]]}, ${SHORT_DAY[dayArr[1]]}`;
+        if (dayArr.length === 1) return dayArr[0];
+        if (dayArr.length === 2) return `${dayArr[0]}, ${dayArr[1]}`;
         const indices = dayArr.map((d) => SCHEDULE_DAYS.indexOf(d));
         const isConsecutive = indices.every((val, i) => i === 0 || val === indices[i - 1] + 1);
         if (isConsecutive) {
-            return `${SHORT_DAY[dayArr[0]]} - ${SHORT_DAY[dayArr[dayArr.length - 1]]}`;
+            return `${dayArr[0]} - ${dayArr[dayArr.length - 1]}`;
         }
-        return dayArr.map((d) => SHORT_DAY[d]).join(', ');
+        return dayArr.join(', ');
     };
 
     return entries.map((entry) => ({

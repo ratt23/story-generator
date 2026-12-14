@@ -629,7 +629,7 @@ export const StoryUpdateCanvas = ({
                                                 <div
                                                     style={{
                                                         display: 'grid',
-                                                        gridTemplateColumns: '22% 39% 39%',
+                                                        gridTemplateColumns: '24% 38% 38%',
                                                         backgroundColor: '#FFFFFF',
                                                         borderBottom: `1.5px solid ${theme.rowDivider}`
                                                     }}
@@ -715,7 +715,7 @@ export const StoryUpdateCanvas = ({
                                                             key={eIdx}
                                                             style={{
                                                                 display: 'grid',
-                                                                gridTemplateColumns: '22% 39% 39%',
+                                                                gridTemplateColumns: '24% 38% 38%',
                                                                 alignItems: 'center',
                                                                 backgroundColor: rowBg,
                                                                 borderTop: eIdx > 0 ? `1px solid ${theme.rowDivider}` : 'none'
@@ -729,7 +729,7 @@ export const StoryUpdateCanvas = ({
                                                                     fontWeight: 800,
                                                                     fontSize: `${timePx.toFixed(1)}px`,
                                                                     color: theme.groupHeaderColor,
-                                                                    whiteSpace: 'nowrap',
+                                                                    lineHeight: 1.2,
                                                                     textAlign: 'left'
                                                                 }}
                                                             >
